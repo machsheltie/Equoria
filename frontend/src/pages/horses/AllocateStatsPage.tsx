@@ -48,11 +48,12 @@ function AllocateStatPicker({ horseId, ready }: { horseId: number; ready: number
   const selectId = useId();
   const [statName, setStatName] = useState(allocatableStats[0].value);
   const allocate = useAllocateStat(horseId);
-  const { pressed, rest } = useRestWhenGone<HTMLParagraphElement>();
+  const { pressed, rest } = useRestWhenGone<HTMLParagraphElement & HTMLDivElement>();
 
   return (
     <div className="horse-allocate" data-testid="allocate-stats">
-      {ready > 0 && (
+      {/* While busy the button stays: what it rests on comes with the answer. */}
+      {(ready > 0 || allocate.isPending) && (
         <>
           <label htmlFor={selectId} className="fantasy-caption horse-allocate__label">
             Stat
@@ -85,7 +86,11 @@ function AllocateStatPicker({ horseId, ready }: { horseId: number; ready: number
           </div>
         </>
       )}
-      {allocate.isError && <InlineError message={userMessageFor(allocate.error).message} />}
+      {allocate.isError && (
+        <div ref={rest} tabIndex={-1} className="horse-allocate__refusal">
+          <InlineError message={userMessageFor(allocate.error).message} />
+        </div>
+      )}
       {allocate.isSuccess && (
         <p ref={rest} tabIndex={-1} className="fantasy-body horse-allocate__done" role="status">
           {statLabel(allocate.data.statName)} is now {allocate.data.newStatValue}.
@@ -99,6 +104,8 @@ const AllocateStatsPage = () => {
   const { id } = useParams<{ id: string }>();
   const horseId = Number(id);
   const points = useHorseXP(horseId);
+  // Points that cannot be read again take the picker, and the keyboard on it, away.
+  const { pressed: picker, rest: tryAgain } = useRestWhenGone<HTMLButtonElement>();
 
   const horseName = points.data?.horseName;
 
@@ -120,7 +127,9 @@ const AllocateStatsPage = () => {
               message={`Points could not be loaded. ${userMessageFor(points.error).message}`}
             />
             <button
+              ref={tryAgain}
               type="button"
+              onKeyDown={ignoreHeldEnter}
               className="fantasy-caption horse-allocate__retry"
               onClick={() => points.refetch()}
             >
@@ -138,7 +147,9 @@ const AllocateStatsPage = () => {
               {points.data.pointsPerStatPoint - points.data.xpToNextStatPoint} /{' '}
               {points.data.pointsPerStatPoint} Points toward the next stat
             </p>
-            <AllocateStatPicker horseId={horseId} ready={points.data.availableStatPoints} />
+            <div ref={picker}>
+              <AllocateStatPicker horseId={horseId} ready={points.data.availableStatPoints} />
+            </div>
           </>
         )}
       </section>

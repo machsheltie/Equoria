@@ -12,6 +12,8 @@ import {
   type ForumWordList,
   type NewClubInput,
 } from '@/lib/api/staffContent';
+import type { ThreadDetailResponse } from '@/lib/api/forum';
+import { answerInTime } from '@/lib/http/answerInTime';
 import { staffKeys } from './useStaff';
 
 export const heldPostsKey = ['staff', 'forum-held'] as const;
@@ -19,15 +21,15 @@ export const forumWordsKey = ['staff', 'forum-words'] as const;
 export const forumReportsKey = ['staff', 'forum-reports'] as const;
 const forumKey = ['forum'] as const;
 
+/** Returns the new read of the forum, when it is read. */
 function useRefresh() {
   const queryClient = useQueryClient();
   return (alsoForum: boolean) => {
     queryClient.invalidateQueries({ queryKey: staffKeys.log });
-    if (alsoForum) {
-      queryClient.invalidateQueries({ queryKey: forumKey });
-      queryClient.invalidateQueries({ queryKey: heldPostsKey });
-      queryClient.invalidateQueries({ queryKey: forumReportsKey });
-    }
+    if (!alsoForum) return undefined;
+    queryClient.invalidateQueries({ queryKey: heldPostsKey });
+    queryClient.invalidateQueries({ queryKey: forumReportsKey });
+    return queryClient.invalidateQueries({ queryKey: forumKey });
   };
 }
 
@@ -77,16 +79,32 @@ export function useEditForumPost() {
   return useMutation({
     mutationFn: (args: { postId: number; content: string; reason: string }) =>
       staffContentApi.editPost(args.postId, args.content, args.reason),
-    onSuccess: () => refresh(true),
+    onSuccess: () => void refresh(true),
   });
 }
 
+/**
+ * A removal stays pending until the thread is read again: until then the post and its button
+ * are still there to be pressed (Equoria-r4j5y). A read that never answers is waited for no
+ * longer than any other answer. A removed thread is left at once.
+ */
 export function useRemoveForumPost() {
+  const queryClient = useQueryClient();
   const refresh = useRefresh();
   return useMutation({
     mutationFn: (args: { postId: number; reason: string }) =>
       staffContentApi.removePost(args.postId, args.reason),
-    onSuccess: () => refresh(true),
+    onSuccess: async ({ removed }, { postId }) => {
+      const read = refresh(true);
+      if (removed === 'thread') return;
+      const [thread] = await Promise.allSettled([answerInTime(async () => read)]);
+      if (thread.status === 'fulfilled') return;
+      // The server has answered the removal, so the thread held here no longer has the post.
+      queryClient.setQueriesData<ThreadDetailResponse>(
+        { queryKey: [...forumKey, 'thread'] },
+        (held) => held && { ...held, posts: held.posts?.filter((post) => post.id !== postId) }
+      );
+    },
   });
 }
 
@@ -106,7 +124,7 @@ export function useDecideHeldPost() {
       args.decision === 'accept'
         ? staffContentApi.acceptPost(args.postId)
         : staffContentApi.rejectPost(args.postId, args.reason ?? ''),
-    onSuccess: () => refresh(true),
+    onSuccess: () => void refresh(true),
   });
 }
 

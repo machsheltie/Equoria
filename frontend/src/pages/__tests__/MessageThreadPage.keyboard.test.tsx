@@ -132,6 +132,14 @@ describe('saving an edit', () => {
   });
 });
 
+it('closing the tools rests on Moderate', async () => {
+  const user = userEvent.setup();
+  serve();
+  await openTools(72, user);
+  await press(card(72).getByRole('button', { name: 'Close' }), user);
+  expect(card(72).getByRole('button', { name: 'Moderate' })).toHaveFocus();
+});
+
 describe('words changed by someone else while the tools are open', () => {
   const changeElsewhere = async ({ held, client }: ReturnType<typeof serve>) => {
     held.posts = held.posts.map((p) => (p.id === 72 ? { ...p, content: 'Mine is a roan' } : p));

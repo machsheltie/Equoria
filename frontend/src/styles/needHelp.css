@@ -121,6 +121,8 @@
 }
 
 .need-help__sent {
+  /* It can hold the keyboard: the outline goes round its words. */
+  width: fit-content;
   margin: var(--space-3) 0 0;
   color: var(--gold-light);
 }

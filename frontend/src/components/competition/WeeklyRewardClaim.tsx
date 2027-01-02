@@ -7,10 +7,11 @@
  * screen never keeps a claim the server did not make.
  */
 
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { InlineError } from '@/components/ui/state';
 import { useClaimWeeklyReward } from '@/hooks/api/useWeeklyTasks';
 import type { WeeklyReward } from '@/lib/api/weeklyTasks';
@@ -65,12 +66,9 @@ export function WeeklyRewardClaim({
 }: WeeklyRewardClaimProps) {
   const claim = useClaimWeeklyReward();
   const statusId = useId();
-  const linkRef = useRef<HTMLAnchorElement>(null);
-  const claimedHere = claim.isSuccess;
-  // The button the player pressed is replaced by a link; hand focus to it so it is not lost.
-  useEffect(() => {
-    if (claimedHere) linkRef.current?.focus();
-  }, [claimedHere]);
+  // The button goes once the reward is claimed or its time has passed: a keyboard on it moves
+  // to the link in its place, or to the line that says so.
+  const { pressed, rest } = useRestWhenGone<HTMLAnchorElement & HTMLParagraphElement>();
   const isClaimed = claimed || claim.isSuccess;
   const pieceName = reward?.name ?? 'the reward';
   const lastDay = claimClosesAt ? lastClaimDay(claimClosesAt) : null;
@@ -101,13 +99,19 @@ export function WeeklyRewardClaim({
         {reward?.description ? (
           <p className="weekly-board__reward-description">{reward.description}</p>
         ) : null}
-        <p className="weekly-board__reward-status" id={statusId} role="status">
+        <p
+          ref={isClaimed ? undefined : rest}
+          tabIndex={-1}
+          className="weekly-board__reward-status"
+          id={statusId}
+          role="status"
+        >
           {status}
         </p>
       </div>
       {isClaimed ? (
         <Link
-          ref={linkRef}
+          ref={rest}
           className="weekly-board__reward-link"
           to="/inventory"
           onKeyDown={ignoreHeldEnter}
@@ -116,6 +120,7 @@ export function WeeklyRewardClaim({
         </Link>
       ) : claimOpen ? (
         <Button
+          ref={pressed}
           type="button"
           disabled={!canClaim}
           pending={claim.isPending}

@@ -342,7 +342,7 @@ describe('allocating a stat point', () => {
       });
       await waitFor(() => expect(asked).toHaveBeenCalled());
       await act(() => vi.advanceTimersByTimeAsync(20_000));
-      expect(screen.getByText(/is now 11/)).toHaveFocus();
+      expect(await screen.findByText(/is now 11/)).toHaveFocus();
       expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
       arrive();
     } finally {

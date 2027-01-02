@@ -31,20 +31,29 @@ export interface PostStewardToolsProps {
   content: string;
   /** The thread's first post: removing it removes the thread. */
   isFirst: boolean;
-  /** Called once the post (or its thread) is gone. */
-  onRemoved?: (removed: 'post' | 'thread') => void;
+  /** Called once the thread is gone. A removed post takes these tools with it. */
+  onThreadRemoved?: () => void;
 }
 
-export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostStewardToolsProps) {
+export function PostStewardTools({
+  postId,
+  content,
+  isFirst,
+  onThreadRemoved,
+}: PostStewardToolsProps) {
   const edit = useEditForumPost();
   const remove = useRemoveForumPost();
-  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  // The words the tools were opened on. Once the post says something else they are shut, so
+  // older words are never saved over newer ones; a change being sent is waited for.
+  const [wordsThen, setWordsThen] = useState(content);
+  const open = opened && (wordsThen === content || edit.isPending || remove.isPending);
   const [draft, setDraft] = useState(content);
   const draftBox = useLimitedText(draft, setDraft, postMaxLength);
   const [reason, setReason] = useState('');
   const hasReason = reason.trim() !== '';
   const error = edit.error ?? remove.error;
-  // Saved: the tools close, and the keyboard rests on what opens them again.
+  // Closed, as after a save: the keyboard in the tools rests on what opens them again.
   const { pressed, rest } = useRestWhenGone<HTMLButtonElement>();
 
   if (!open) {
@@ -54,9 +63,16 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
         type="button"
         variant="ghost"
         size="sm"
+        onKeyDown={ignoreHeldEnter}
         onClick={() => {
+          if (wordsThen !== content) {
+            setReason('');
+            edit.reset();
+            remove.reset();
+          }
+          setWordsThen(content);
           setDraft(content);
-          setOpen(true);
+          setOpened(true);
         }}
       >
         Moderate
@@ -73,7 +89,7 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
       {
         onSuccess: () => {
           setReason('');
-          setOpen(false);
+          setOpened(false);
         },
       }
     );
@@ -84,12 +100,12 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
     edit.reset();
     remove.mutate(
       { postId, reason: reason.trim() },
-      { onSuccess: (result) => onRemoved?.(result.removed) }
+      { onSuccess: (result) => result.removed === 'thread' && onThreadRemoved?.() }
     );
   };
 
   return (
-    <form onSubmit={save} className="mt-3 flex flex-col gap-3" noValidate>
+    <form ref={pressed} onSubmit={save} className="mt-3 flex flex-col gap-3" noValidate>
       <FormField label="Post">
         {(field) => <Textarea {...field} {...draftBox} value={draft} rows={4} />}
       </FormField>
@@ -106,7 +122,6 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
       </FormField>
       <div className="flex flex-wrap gap-3">
         <Button
-          ref={pressed}
           type="submit"
           pending={edit.isPending}
           keepFocusWhilePending
@@ -126,7 +141,7 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
         >
           {isFirst ? 'Remove the thread' : 'Remove post'}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" onClick={() => setOpened(false)}>
           Close
         </Button>
       </div>

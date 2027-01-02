@@ -182,6 +182,11 @@
   font-size: 0.95rem;
 }
 
+/* It can hold the keyboard: the outline goes round its words. */
+.weekly-board__reward-status {
+  width: fit-content;
+}
+
 .weekly-board__reward-error {
   flex-basis: 100%;
 }

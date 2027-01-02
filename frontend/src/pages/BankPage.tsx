@@ -18,6 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { bankApi } from '@/lib/api-client';
 import type { ClaimStatusResponse } from '@/lib/api/bank';
 import { actionMessageFor, claimPayRefused } from '@/lib/http/actionMessage';
+import { answerInTime } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/vault.css';
 
@@ -104,11 +105,7 @@ const BankPage: React.FC = () => {
   // The server has just said nothing is left to collect. Kept in the cached status,
   // so leaving and coming back never shows a live button; a read already under
   // way may carry the older answer and is dropped.
-  const claimButton = useRef<HTMLButtonElement>(null);
-  const restOnPayLine = useRef(false);
   const markCollected = async (nextClaimDate: string | null) => {
-    // Read while the button is still busy: once it is disabled the browser drops its focus.
-    restOnPayLine.current = document.activeElement === claimButton.current;
     await queryClient.cancelQueries({ queryKey: claimStatusKey });
     queryClient.setQueryData<ClaimStatusResponse>(
       claimStatusKey,
@@ -116,6 +113,8 @@ const BankPage: React.FC = () => {
     );
   };
 
+  const claimButton = useRef<HTMLButtonElement>(null);
+  const restOnPayLine = useRef(false);
   const handleClaim = async () => {
     setClaiming(true);
     setClaimError(null);
@@ -139,21 +138,25 @@ const BankPage: React.FC = () => {
       setClaimError({ message: actionMessageFor(err, claimPayRefused), alreadyCollected });
       if (alreadyCollected) await markCollected(null);
       // The click may have failed BECAUSE the pay is already collected: re-read
-      // the server's truth so the page reflects it.
-      void claimStatus.refetch();
+      // the server's truth so the page reflects it. Busy until then, for no longer than any
+      // other answer is waited for: the read may leave nothing to press (Equoria-r4j5y).
+      await Promise.allSettled([answerInTime(() => claimStatus.refetch())]);
     } finally {
+      // Read while the button is still busy: once it is disabled the browser drops its focus.
+      restOnPayLine.current = document.activeElement === claimButton.current;
       setClaiming(false);
     }
   };
 
-  // Collected: the button cannot be pressed again, so a keyboard on it rests on the pay line
-  // (Equoria-r4j5y).
+  // Collected, or the pay could not be checked: the button cannot be pressed again, so a
+  // keyboard on it rests on the pay line (Equoria-r4j5y).
+  const nothingToPress = claimed || !claimStatus.isSuccess;
   const payText = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (!claimed || claiming || !restOnPayLine.current) return;
+    if (claiming) return;
+    if (restOnPayLine.current && nothingToPress) payText.current?.focus();
     restOnPayLine.current = false;
-    payText.current?.focus();
-  }, [claimed, claiming]);
+  }, [nothingToPress, claiming]);
 
   return (
     <PageContainer variant="narrow" className="vault-page" data-testid="bank-page">
@@ -180,7 +183,7 @@ const BankPage: React.FC = () => {
           onClick={handleClaim}
           onKeyDown={ignoreHeldEnter}
           // Not while it is busy: a disabled button loses the keyboard.
-          disabled={!claiming && (claimed || !claimStatus.isSuccess)}
+          disabled={!claiming && nothingToPress}
           pending={claiming}
           keepFocusWhilePending
           data-testid="claim-button"

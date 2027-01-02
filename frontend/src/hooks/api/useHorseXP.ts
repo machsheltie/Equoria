@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, HorseXP, horsesApi } from '@/lib/api-client';
 import type { AllocateStatResult } from '@/lib/api/horses';
+import { answerInTime } from '@/lib/http/answerInTime';
 
 const xpKeys = {
   all: ['xp'] as const,
@@ -21,18 +22,31 @@ export const useHorseXP = (horseId: number) =>
  * horse's Points status and everything under its ['horses', id] prefix (its
  * page, its Discipline Scores) refresh, since the stat changed. A refused point
  * (400, or 404) refreshes the same: the page was out of date (Equoria-pwx0m).
+ * Either stays pending until the Points are read again: until then a point already spent
+ * still shows as ready (Equoria-r4j5y). A read that never answers is waited for no longer
+ * than any other answer.
  */
 export const useAllocateStat = (horseId: number) => {
   const queryClient = useQueryClient();
-  const refreshHorse = () => {
-    void queryClient.invalidateQueries({ queryKey: xpKeys.detail(horseId) });
+  const refreshHorse = async () => {
     void queryClient.invalidateQueries({ queryKey: ['horses', horseId] });
+    const [points] = await Promise.allSettled([
+      answerInTime(() => queryClient.invalidateQueries({ queryKey: xpKeys.detail(horseId) })),
+    ]);
+    return points.status === 'fulfilled';
   };
   return useMutation<AllocateStatResult, ApiError, string>({
     mutationFn: (statName) => horsesApi.allocateStat(horseId, statName),
-    onSuccess: refreshHorse,
-    onError: (error) => {
-      if (error.statusCode === 400 || error.statusCode === 404) refreshHorse();
+    onSuccess: async ({ remainingStatPoints }) => {
+      if (await refreshHorse()) return;
+      // The server has answered the spend, so the Points held here count it.
+      queryClient.setQueryData<HorseXP>(
+        xpKeys.detail(horseId),
+        (held) => held && { ...held, availableStatPoints: remainingStatPoints }
+      );
+    },
+    onError: async (error) => {
+      if (error.statusCode === 400 || error.statusCode === 404) await refreshHorse();
     },
   });
 };

@@ -18,6 +18,16 @@
   margin-top: var(--space-3);
 }
 
+/* These can hold the keyboard: its outline goes round their words, not the page's width. */
+.horse-allocate > .horse-allocate__done,
+.horse-allocate__refusal {
+  align-self: flex-start;
+}
+
+.horse-allocate__refusal {
+  display: flex;
+}
+
 .horse-allocate__row {
   display: flex;
   flex-wrap: wrap;

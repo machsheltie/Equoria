@@ -19,7 +19,7 @@
  * the player muted or blocked says only that it is hidden, with a link to Settings.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, ArrowLeft, Send, Pin, Clock } from 'lucide-react';
@@ -45,6 +45,7 @@ import type { ForumPost } from '@/lib/api-client';
 import { postMaxLength } from '@/constants/communityTextLimits';
 import { characterCount } from '@/lib/utils/textLength';
 import { useLimitedText } from '@/hooks/useLimitedText';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -58,7 +59,34 @@ function relativeTime(iso: string): string {
 
 const stewardRoles = ['moderator', 'admin', 'owner'];
 
+/**
+ * A post that goes with a steward's keyboard on it leaves it on the writer's name of the post
+ * now in its place, or on the way back to the board when no post is shown (Equoria-r4j5y).
+ */
+function useRestOnNextPost() {
+  const list = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLAnchorElement>(null);
+  const goneFrom = useRef<number | null>(null);
+  // React runs the returned clean-up while the post is still on the page.
+  const going = useCallback((card: Element | null) => {
+    if (!card) return undefined;
+    return () => {
+      if (!card.contains(document.activeElement)) return;
+      goneFrom.current = Array.from(card.parentElement?.children ?? []).indexOf(card);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (goneFrom.current === null) return;
+    const writers = list.current?.querySelectorAll<HTMLElement>('[data-post-writer]') ?? [];
+    (writers[Math.min(goneFrom.current, writers.length - 1)] ?? back.current)?.focus();
+    goneFrom.current = null;
+  });
+  return { list, back, going };
+}
+
 const PostCard: React.FC<{
+  /** Told when the card leaves the page; given where a steward has the tools. */
+  going: React.RefCallback<Element>;
   post: ForumPost;
   isFirst: boolean;
   /** Stewards other than the author get the moderation tools (the server re-checks). */
@@ -68,9 +96,10 @@ const PostCard: React.FC<{
   /** ...and mute or block its writer (Equoria-10fyr); stewards see everyone and are
    * never muted or blocked, so their posts carry no such controls. */
   canBlock: boolean;
-  onRemoved: (removed: 'post' | 'thread') => void;
-}> = ({ post, isFirst, canModerate, canReport, canBlock, onRemoved }) => (
+  onThreadRemoved: () => void;
+}> = ({ going, post, isFirst, canModerate, canReport, canBlock, onThreadRemoved }) => (
   <Surface
+    ref={canModerate ? going : undefined}
     variant="panel"
     className={isFirst ? 'border-[var(--role-accent-border)]' : undefined}
     data-testid={`post-${post.id}`}
@@ -84,7 +113,11 @@ const PostCard: React.FC<{
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-          <span className="text-sm font-semibold text-role-primary break-words">
+          <span
+            tabIndex={-1}
+            data-post-writer=""
+            className="text-sm font-semibold text-role-primary break-words"
+          >
             {post.author.username}
           </span>
           {isFirst && (
@@ -121,11 +154,10 @@ const PostCard: React.FC<{
         )}
         {canModerate && (
           <PostStewardTools
-            key={post.content}
             postId={post.id}
             content={post.content}
             isFirst={isFirst}
-            onRemoved={onRemoved}
+            onThreadRemoved={onThreadRemoved}
           />
         )}
       </div>
@@ -153,9 +185,7 @@ const MessageThreadPage: React.FC = () => {
     viewerId !== undefined &&
     post.author.id !== viewerId &&
     post.author.isSteward !== true;
-  const onRemoved = (removed: 'post' | 'thread') => {
-    if (removed === 'thread') navigate('/message-board');
-  };
+  const { list, back, going } = useRestOnNextPost();
 
   const [reply, setReply] = useState('');
   const replyBox = useLimitedText(reply, setReply, postMaxLength);
@@ -195,6 +225,8 @@ const MessageThreadPage: React.FC = () => {
         />
 
         <Link
+          ref={back}
+          onKeyDown={ignoreHeldEnter}
           to="/message-board"
           className="inline-flex items-center gap-2 text-sm text-role-muted hover:text-[var(--text-secondary)] transition-colors mb-6"
         >
@@ -270,10 +302,11 @@ const MessageThreadPage: React.FC = () => {
         )}
 
         {!isLoading && !error && posts.length > 0 && (
-          <div className="space-y-3 mb-8" data-testid="post-list">
+          <div ref={list} className="space-y-3 mb-8" data-testid="post-list">
             {posts.map((post, idx) => (
               <PostCard
                 key={post.id}
+                going={going}
                 post={post}
                 isFirst={idx === 0}
                 canModerate={isSteward && post.author.id !== viewerId}
@@ -281,7 +314,7 @@ const MessageThreadPage: React.FC = () => {
                   viewerId !== undefined && post.author.id !== viewerId && post.status !== 'held'
                 }
                 canBlock={canBlock(post)}
-                onRemoved={onRemoved}
+                onThreadRemoved={() => navigate('/message-board')}
               />
             ))}
             {/* Said once for the page, not on every post (Equoria-z13w4). */}

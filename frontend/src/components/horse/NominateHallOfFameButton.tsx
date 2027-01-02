@@ -60,7 +60,7 @@ export function NominateHallOfFameButton({
       <p
         ref={rest}
         tabIndex={-1}
-        className="mb-4 text-sm text-role-secondary"
+        className="mb-4 w-fit text-sm text-role-secondary"
         data-testid="hall-of-fame-nomination"
       >
         {horseName} has been nominated to the Hall of Fame.
