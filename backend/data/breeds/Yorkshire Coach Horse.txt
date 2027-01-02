@@ -5,8 +5,8 @@
 -- The bead's "Brown (type unresolved)" is mapped to Seal Brown, the Equoria brown (owner ruling Q-DESK-672: every
 -- bay breed carries At, with the 20% split of the A copies). Seal Brown shows only on At/At and At/a. The rule fixes
 -- At/At at 0.04 of the A/A copies and At/a at 0.2 of the A/a copies, so 14 is reachable without leaving it: with no
--- a/a (no black, no chestnut: E/E only), original A/A = 0.375 and original A/a = 0.625 give Bay 86 (A/A 0.24, A/At 0.12,
--- A/a 0.5) and Seal Brown 14 (At/At 0.015, At/a 0.125), exactly. No roan, dun, cream, gray, pinto, white or other
+-- a/a (black is the rare exception below; no chestnut: E/E only), original A/A = 0.375 and original A/a = 0.625 give
+-- Bay 86 (A/A 0.24, A/At 0.12, A/a 0.5) and Seal Brown 14 (At/At 0.015, At/a 0.125), exactly. No roan, dun, cream, gray, pinto, white or other
 -- modifier is allowed, so no modifier coat on the seal brown base exists. Shade weights are each target / family total
 -- (Bay /86): Standard 32.68, Golden 4.3 (shadeBias light), Blood 8.6, Copper 6.02, Mahogany 30.96 (shadeBias dark),
 -- Honey 3.44, Wild Bay 0 (no sourced low black-point evidence). The bead has no Seal Brown shade targets: all seven at
