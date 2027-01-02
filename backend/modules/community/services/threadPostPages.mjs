@@ -9,7 +9,12 @@
 
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { threadPageTextBytes } from '../../../constants/communityTextLimits.mjs';
-import { encodeCursor, findKeysetPage, keysetWhere } from '../../../utils/paginationHelper.mjs';
+import {
+  encodeCursor,
+  findKeysetPage,
+  keysetWhere,
+  rowsThatFit,
+} from '../../../utils/paginationHelper.mjs';
 
 const oldestFirst = [
   { key: 'createdAt', dir: 'asc', type: 'date' },
@@ -31,13 +36,7 @@ async function thoseThatFit(client, rows) {
     SELECT id, octet_length(content) AS bytes FROM "ForumPost"
     WHERE id IN (${Prisma.join(rows.map(row => row.id))})`;
   const bytesOf = new Map(measured.map(({ id, bytes }) => [id, bytes]));
-  let total = 0;
-  const over = rows.findIndex((row, i) => {
-    // A post removed since it was found has no text.
-    total += bytesOf.get(row.id) ?? 0;
-    return i > 0 && total > threadPageTextBytes;
-  });
-  return over === -1 ? rows : rows.slice(0, over);
+  return rowsThatFit(rows, bytesOf, threadPageTextBytes);
 }
 
 /** Where the page starts and which way it is read: the first of these that was asked for. */
