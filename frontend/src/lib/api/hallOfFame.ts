@@ -62,6 +62,6 @@ export const hallOfFameApi = {
     apiClient.post<{ id: number; horseId: number }>('/api/v1/hall-of-fame/nominations', {
       horseId,
     }),
-  vote: (candidateId: number) =>
-    apiClient.post<HallOfFameVoteRecord>('/api/v1/hall-of-fame/votes', { candidateId }),
+  vote: (candidateId: number, signal?: AbortSignal) =>
+    apiClient.post<HallOfFameVoteRecord>('/api/v1/hall-of-fame/votes', { candidateId }, { signal }),
 };

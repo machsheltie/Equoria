@@ -14,7 +14,7 @@
 
 .hall-archway {
   --hall-archway-shape: 3 / 4;
-  --hall-archway-sill: 14.5rem; /* its usual words, with the picture's line on two lines */
+  --hall-archway-sill: 16.25rem; /* its usual words, a crest, and the picture's line on two lines */
   --hall-archway-curve: 37.5%; /* where the sides start to bend, down from the top */
   --hall-archway-inner-curve: 36.1%; /* the same for the opening, so the stone is even */
   --hall-archway-stone:
@@ -45,9 +45,16 @@
 @media (min-width: 480px) {
   .hall-archway {
     --hall-archway-shape: 4 / 3;
-    --hall-archway-sill: 13rem;
+    --hall-archway-sill: 13.5rem;
     --hall-archway-curve: 60%;
     --hall-archway-inner-curve: 58.3%;
+  }
+}
+
+/* The heading takes two lines here, and its rule would be a short stray dash. */
+@media (max-width: 479px) {
+  .hall-archway .horse-page-title::after {
+    content: none;
   }
 }
 

@@ -7,11 +7,19 @@
  * refusal with it. So keep the board on the page while there are no rounds.
  */
 
-import { useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
-import { useHallOfFame, useHallOfFameVote } from '@/hooks/api/useHallOfFame';
+import { useHallOfFame, useHallOfFameVote, useUnsureVotes } from '@/hooks/api/useHallOfFame';
 import { useHorseStallPicture } from '@/hooks/useHorseStallPicture';
 import type { HallOfFameNominee, HallOfFameRound } from '@/lib/api/hallOfFame';
+import { isAnswerLost } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/horsePage.css';
 import './hallBallot.css';
@@ -46,56 +54,61 @@ function inOrder(rounds: readonly HallOfFameRound[]): HallOfFameRound[] {
 
 export function HallBallot({ crestFor }: HallBallotProps) {
   const hall = useHallOfFame();
-  const vote = useHallOfFameVote({ forBallot: true });
+  const vote = useHallOfFameVote();
+  const unsureVotes = useUnsureVotes();
   const [pressed, setPressed] = useState<Pressed | null>(null);
   const yourVote = useRef<HTMLSpanElement>(null);
+  const topNotice = useRef<HTMLParagraphElement>(null);
   // The pressed button, until focus has followed its vote or the player has left it.
   const focusFrom = useRef<HTMLButtonElement | null>(null);
-  // Rounds with a press nothing has answered for certain.
-  const unsureRounds = useRef(new Set<number>());
 
   const rounds = inOrder(hall.data?.rounds ?? []);
   const pressedRound = rounds.find((round) => round.roundId === pressed?.roundId);
   const counted = pressed !== null && pressedRound?.myVoteCandidateId === pressed.candidateId;
 
-  // "Your vote" takes the place of the pressed button, so the focus goes with it.
-  useLayoutEffect(() => {
-    const from = focusFrom.current;
-    if (!counted || !from) return;
-    focusFrom.current = null;
-    if (document.activeElement === from || document.activeElement === document.body) {
-      yourVote.current?.focus();
-    }
-  }, [counted]);
-
-  if (!hall.data) return null;
-
   // A vote that did count is never called "not counted" (design review point 3):
-  // those words need a certain refusal with no unknown press before it, or a read
-  // of the Hall after the failure that still holds the round.
+  // those words need a certain refusal with no unknown press before it, or a read of
+  // the Hall after the failure that still holds the round. A lost answer is never
+  // certain, whatever was read since: the server may still be saving the vote.
   let refusal: string | null = null;
   let surelyNot = false;
   if (vote.isError && pressed && !counted) {
     const status = vote.error.statusCode;
-    const readBack = !hall.isError && pressedRound !== undefined;
+    const readBack = !hall.isError && pressedRound !== undefined && !isAnswerLost(vote.error);
     surelyNot = readBack || (certainRefusals.includes(status) && !pressed.mayHaveCounted);
-    // A 400 is a vote that has closed. Its usual words ask the player to check
-    // fields, and there are none.
-    const reason = status === 400 ? null : userMessageFor(vote.error).message;
+    // A vote that has closed, or was already cast. The usual words for these ask the
+    // player to check something and try again, and neither can help.
+    const reason = [400, 409].includes(status) ? null : userMessageFor(vote.error).message;
     refusal = surelyNot
       ? ['Your vote was not counted.', reason].filter(Boolean).join(' ')
       : (reason ?? "That didn't work.");
   }
 
+  const settledRoundId = counted || surelyNot ? pressed?.roundId : undefined;
+  useEffect(() => {
+    if (settledRoundId !== undefined) unsureVotes.remove(settledRoundId);
+  }, [settledRoundId, unsureVotes]);
+
+  // The pressed button leaves the page when "Your vote" takes its place, or when its
+  // round has closed and only the refusal is left. The focus goes with it.
+  const roundHasGone = refusal !== null && !pressedRound;
+  useLayoutEffect(() => {
+    const from = focusFrom.current;
+    if (!from || !(counted || roundHasGone)) return;
+    focusFrom.current = null;
+    if (document.activeElement === from || document.activeElement === document.body) {
+      (counted ? yourVote : topNotice).current?.focus();
+    }
+  }, [counted, roundHasGone]);
+
+  if (!hall.data) return null;
+
   const press = (roundId: number, candidateId: number, button: HTMLButtonElement) => {
     if (vote.isPending) return;
-    // The last press has its answer by now: remember a round it left unknown.
-    if (refusal && pressed) {
-      if (surelyNot) unsureRounds.current.delete(pressed.roundId);
-      else unsureRounds.current.add(pressed.roundId);
-    }
     focusFrom.current = button;
-    setPressed({ roundId, candidateId, mayHaveCounted: unsureRounds.current.has(roundId) });
+    setPressed({ roundId, candidateId, mayHaveCounted: unsureVotes.has(roundId) });
+    // Unknown until its answer says otherwise, even if the player leaves before that.
+    unsureVotes.add(roundId);
     vote.mutate(candidateId);
   };
 
@@ -110,7 +123,12 @@ export function HallBallot({ crestFor }: HallBallotProps) {
     });
   };
   const notice = refusal && (
-    <p className="horse-page-notice horse-page-notice--danger hall-ballot__notice" role="alert">
+    <p
+      className="horse-page-notice horse-page-notice--danger hall-ballot__notice"
+      role="alert"
+      tabIndex={-1}
+      ref={pressedRound ? undefined : topNotice}
+    >
       {refusal}
     </p>
   );
@@ -122,7 +140,8 @@ export function HallBallot({ crestFor }: HallBallotProps) {
       className={nomineeCount > 8 ? 'hall-ballot hall-ballot--many' : 'hall-ballot'}
       aria-labelledby="hof-nominees"
     >
-      <h2 id="hof-nominees" className="horse-page-title">
+      {/* The page's link to this week's vote puts the keyboard here. */}
+      <h2 id="hof-nominees" className="horse-page-title" tabIndex={-1}>
         Nominees
       </h2>
       {!pressedRound && notice}

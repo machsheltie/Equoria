@@ -1,0 +1,105 @@
+/**
+ * The Hall of Fame page (Equoria-r7nhc.5; Q-DESK-1035 A): one dark slate wall, edge
+ * to edge, on the ground DashboardLayout gives it. The arch, the ballot board, the
+ * wall and the roll each have their own styles; this file only hangs them.
+ *
+ *   hall-page (--closed: the Hall could not be read)
+ *     __head > __title, __lede, __to-vote
+ *     __stale   the notice over a Hall that could not be read again
+ *     __front   the arch, and beside it the board or __waiting
+ *
+ * A rider Hall, when there is one (Equoria-75ypl.3), is one more part after the roll.
+ */
+
+.hall-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  padding: var(--space-6) max(var(--space-4), calc((100% - var(--horse-page-measure)) / 2), 3vw)
+    var(--space-8);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.hall-page__title {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-announcer);
+  /* No larger than the name in the arch. With large text it still fits across. */
+  font-size: min(var(--text-h1), 11vw);
+  font-weight: 700;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.hall-page__title:focus-visible {
+  border-radius: var(--horse-page-focus-radius);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.hall-page__lede {
+  max-width: 40rem;
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  line-height: var(--leading-normal);
+}
+
+/* Always there, so that its words are announced when they come. */
+.hall-page__stale:empty {
+  display: contents;
+}
+
+.hall-page__stale .horse-page-notice {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hall-page__stale p {
+  flex: 1 1 15rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.hall-page__front {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6) var(--space-7);
+}
+
+/* The board's place while the Hall is read, or when it cannot be. */
+.hall-page__waiting {
+  padding: var(--space-4);
+  border: 1px solid var(--gold-dim);
+  border-top: 2px solid var(--gold-primary);
+  background: var(--horse-page-slate);
+}
+
+/* Nothing is coming to the sill, so what went wrong stands right under the arch. */
+.hall-page--closed .hall-archway__sill {
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
+  .hall-page__front {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  /* More than eight nominees: the board hangs under the arch, at full width. */
+  .hall-page__front:has(> .hall-ballot--many) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The board is beside the arch here, already in view. */
+  .hall-page__front:not(:has(> .hall-ballot--many)) > .hall-ballot,
+  .hall-page__waiting {
+    margin-top: var(--space-7);
+  }
+
+  .hall-page:not(:has(.hall-ballot--many)) .hall-page__to-vote {
+    display: none;
+  }
+}

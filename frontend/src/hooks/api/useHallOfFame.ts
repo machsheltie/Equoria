@@ -1,12 +1,8 @@
 /**
  * Hall of Fame hooks (Equoria-vb1n0).
  */
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseMutationOptions,
-} from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiError } from '@/lib/api-client';
 import {
   hallOfFameApi,
@@ -14,6 +10,7 @@ import {
   type HallOfFameVoteRecord,
   type HorseHallOfFameStatus,
 } from '@/lib/api/hallOfFame';
+import { answerInTime, lostOn408 } from '@/lib/http/answerInTime';
 
 export const hallOfFameKeys = {
   all: ['hall-of-fame'] as const,
@@ -47,19 +44,17 @@ export const useNominateHorse = (horseId: number) => {
 };
 
 /**
- * The vote. The live page keeps its vote inside each round, so it reads the Hall
- * again only after a vote that counted: a read after a refusal could take the
- * round, and its message, off the page. The ballot board holds the vote itself
- * and asks for the rest with `forBallot` (Equoria-r7nhc.4).
+ * The vote, held by the ballot board (Equoria-r7nhc.4). A vote that counted is written
+ * into the held Hall first, so "Your vote" does not depend on the next read.
  */
-export const useHallOfFameVote = ({ forBallot = false }: { forBallot?: boolean } = {}) => {
+export const useHallOfFameVote = () => {
   const queryClient = useQueryClient();
   const readAgain = () => queryClient.invalidateQueries({ queryKey: hallOfFameKeys.all });
-  const ballot: UseMutationOptions<HallOfFameVoteRecord, ApiError, number> = {
+  return useMutation<HallOfFameVoteRecord, ApiError, number>({
+    mutationFn: (candidateId) =>
+      answerInTime((signal) => hallOfFameApi.vote(candidateId, signal).catch(lostOn408)),
     // Offline ends in a reason, as the read does, never a paused (endless) wait.
     networkMode: 'always',
-    // Write the vote into the held Hall first, so "Your vote" does not depend on the
-    // next read getting through (design review point 3).
     onSuccess: ({ roundId, candidateId }) => {
       queryClient.setQueryData<HallOfFameData>(hallOfFameKeys.all, (held) =>
         held
@@ -76,10 +71,27 @@ export const useHallOfFameVote = ({ forBallot = false }: { forBallot?: boolean }
     // A refusal, or a lost answer, reads the Hall again too, and the vote stays
     // pending until that read is back: only then is it known what to say.
     onError: readAgain,
-  };
-  return useMutation<HallOfFameVoteRecord, ApiError, number>({
-    mutationFn: (candidateId) => hallOfFameApi.vote(candidateId),
-    onSuccess: readAgain,
-    ...(forBallot ? ballot : null),
   });
+};
+
+const unsureVotesKey = ['hall-of-fame-unsure-votes'] as const;
+
+/**
+ * The rounds with a vote nothing has answered for certain: it may have counted. Kept in
+ * the query cache, so leaving the page forgets nothing and signing out forgets it all.
+ */
+export const useUnsureVotes = () => {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    queryClient.setQueryDefaults(unsureVotesKey, { gcTime: Infinity });
+    const held = () => queryClient.getQueryData<readonly number[]>(unsureVotesKey) ?? [];
+    const without = (roundId: number) => held().filter((id) => id !== roundId);
+    const keep = (roundIds: readonly number[]) =>
+      queryClient.setQueryData<readonly number[]>(unsureVotesKey, roundIds);
+    return {
+      has: (roundId: number) => held().includes(roundId),
+      add: (roundId: number) => void keep([...without(roundId), roundId]),
+      remove: (roundId: number) => void keep(without(roundId)),
+    };
+  }, [queryClient]);
 };

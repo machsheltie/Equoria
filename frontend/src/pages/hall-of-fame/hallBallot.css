@@ -115,7 +115,7 @@
   height: 1.1em;
 }
 
-.hall-ballot__mine:focus-visible {
+.hall-ballot :is(.horse-page-title, .hall-ballot__mine, .hall-ballot__notice):focus-visible {
   border-radius: var(--horse-page-focus-radius);
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;

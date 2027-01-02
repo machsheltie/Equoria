@@ -54,8 +54,6 @@ function getSceneForPath(pathname: string): SceneKey {
   if (
     pathname.startsWith('/world') ||
     pathname.startsWith('/community') ||
-    // Equoria-vb1n0: the Hall of Fame is a Community page (/my-stable only redirects to it).
-    pathname.startsWith('/hall-of-fame') ||
     pathname.startsWith('/clubs') ||
     pathname.startsWith('/players') ||
     pathname.startsWith('/messages') ||
@@ -71,15 +69,21 @@ function getSceneForPath(pathname: string): SceneKey {
  * background, or a painting that stays put behind the page. Null keeps the gutters and
  * the painted background. The stable page is one (Q-DESK-1108 A), on Stacey's painting
  * of the stable (Equoria-7ho8q.6.14); /stable, which only leads there, stands on the
- * same one so that no other picture flashes. The horse page (Equoria-mz0at.5) adds
- * itself here.
+ * same one so that no other picture flashes. The Hall of Fame is one dark slate wall
+ * (Equoria-r7nhc.5). The horse page (Equoria-mz0at.5) adds itself here.
  */
 type PageGround = string | { painting: string };
 
 const stableGround: PageGround = { painting: '/images/bg-stable.webp' };
 
+const grounds: Record<string, PageGround> = {
+  '/': stableGround,
+  '/stable': stableGround,
+  '/hall-of-fame': 'var(--horse-page-ground)',
+};
+
 function groundOf(pathname: string): PageGround | null {
-  return ['/', '/stable', '/stable/'].includes(pathname) ? stableGround : null;
+  return grounds[pathname.replace(/(.)\/$/, '$1')] ?? null;
 }
 
 export interface DashboardLayoutProps {
