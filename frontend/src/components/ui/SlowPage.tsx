@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /** As long as index.html waits before it says the same. */
-const slowPageMs = 15_000;
+export const slowPageMs = 15_000;
 
 /**
  * One wait to the player, however many follow straight on each other: the game's start,
@@ -47,8 +47,9 @@ export function goOnWaitingFromPageOpening(): void {
 
 /**
  * Waits, and says when it has gone on too long; the answer ends this part of the wait.
- * `isNew` is for a link pressed in the game: that wait counts from the press, also when it
- * follows on another link's.
+ * `isNew` is for a move inside the game: that wait counts from the press, also when it
+ * follows on another link's. Only when a page is still waiting on screen does it join that
+ * wait, for the game moves by itself too, as from the sign-in check to the sign-in page.
  */
 export function startWait(onSlow: () => void, { isNew = false } = {}): () => void {
   cancelEnd();
