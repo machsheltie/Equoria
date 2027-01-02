@@ -13,9 +13,16 @@
  * Equoria-28cj under NODE_ENV=beta + Vite dev proxy.
  */
 
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { inventoryApi, EquippableResponse, type HorseSummary } from '@/lib/api-client';
 import type { EquipResult, InventoryData, InventoryItem, UnequipResult } from '@/lib/api/inventory';
+import { competitionKeys } from '@/hooks/api/useCompetitions';
 import { horseQueryKeys } from '@/hooks/api/useHorses';
 import { isLastAnswer, pressed, type Press } from './crossingChanges';
 import { readAgain } from './readAgain';
@@ -190,6 +197,27 @@ function refreshHorseTack(
   }
 }
 
+/**
+ * The other places that show what a horse wears (Equoria-zgkz4): its Discipline Scores, its
+ * Training Grounds sheet and any show's entry options. One on screen is read again in place;
+ * any other is dropped, so that it is read when next opened and never shows the old tack.
+ */
+function refreshTackViews(queryClient: QueryClient, horseIds: number[]) {
+  const keys: QueryKey[] = [
+    ...horseIds.flatMap((id) => [
+      horseQueryKeys.disciplineScores(id),
+      ['training', 'grounds', 'sheet', id],
+    ]),
+    [...competitionKeys.all, 'entryOptions'],
+  ];
+  for (const key of keys) {
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: key })) {
+      if (query.getObserversCount() > 0) readAgain(queryClient, query.queryKey);
+      else queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+    }
+  }
+}
+
 /** Reads the lists after the last answer; one read before it would undo a waiting change. */
 function readEquippable(queryClient: QueryClient, error: unknown, context?: TackContext) {
   if (context && !isLastAnswer(context.press, error)) return;
@@ -228,6 +256,7 @@ export function useEquipItem() {
         if (context) {
           const answer = tackAnswer(data, variables.inventoryItemId, context);
           refreshHorseTack(queryClient, context.move, answer);
+          refreshTackViews(queryClient, context.move.horseIds);
         }
         queryClient.invalidateQueries({ queryKey: ['inventory'] });
         readEquippable(queryClient, error, context);
@@ -276,6 +305,7 @@ export function useUnequipItem() {
       if (context) {
         const answer = tackAnswer(data, variables.inventoryItemId, context);
         refreshHorseTack(queryClient, context.move, answer);
+        refreshTackViews(queryClient, context.move.horseIds);
       }
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       readEquippable(queryClient, error, context);
