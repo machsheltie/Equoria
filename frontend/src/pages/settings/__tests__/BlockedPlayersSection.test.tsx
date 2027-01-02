@@ -80,6 +80,34 @@ describe('BlockedPlayersSection', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('shows a list that answers after the wait was given up (Equoria-r4j5y)', async () => {
+    let cleared = false;
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    const newcomer = { ...muted, userId: 'p-3', username: 'Clover' };
+    server.use(
+      http.get(blocksUrl, async () => {
+        if (!cleared) return HttpResponse.json({ players: [muted, blocked] });
+        await late;
+        return HttpResponse.json({ players: [muted, newcomer] });
+      }),
+      http.delete(`${blocksUrl}/p-2`, () => {
+        cleared = true;
+        return HttpResponse.json({ userId: 'p-2', kind: null });
+      })
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Unblock Bramble' }));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.queryByTestId('blocked-player-p-3')).toBeNull();
+
+    answer();
+
+    expect(await screen.findByTestId('blocked-player-p-3')).toHaveTextContent('Clover');
+  });
+
   it('explains that a block works both ways and only a mute goes untold', async () => {
     server.use(http.get(blocksUrl, () => HttpResponse.json({ players: [] })));
     renderSection();
