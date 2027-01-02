@@ -1,13 +1,13 @@
 /**
  * Bardigiano coat colors and white markings (Equoria-9f1hr), corrected per Dot's color audit.
- * Registered-standard coats run from ordinary Bay through dark Bay to near-black. Chestnut and the
- * light Bay shade are gone; near-black is Black or Seal Brown. Face white is none, a star or a strip
+ * Registered-standard coats run from ordinary Bay through dark Bay to near-black. Chestnut is
+ * very rare; near-black is Black or Seal Brown. Face white is none, a star or a strip
  * (no blaze, no snip). Q-DESK-701 B allows a coronet or pastern on at most one leg for male
  * founders and two for mares.
  *
  * Expected values are hard-coded constants from the seed's genotype weights written out by hand,
  * never read from the profile under test (game estimates, never shown to players):
- *   E locus: E/e 0.38, E/E 0.62 (no e/e), so no Chestnut.
+ *   E locus: e/e 0.005 is Chestnut; E/e 0.375, E/E 0.62. The A shares below are of the other 0.995.
  *   A locus: a/a 0.05 is Black; At/At 0.02 + At/a 0.09 = 0.11 is Seal Brown (A is dominant over At,
  *            so A/At is Bay); A/a 0.36 + A/A 0.32 + A/At 0.16 = 0.84 is Bay (Standard Bay 0.40,
  *            and the Dark Bay shade, which the engine names Mahogany Bay, 0.60 of it).
@@ -19,7 +19,10 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
- * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream.
+ *
+ * Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). Old contract: no new horse is
+ * Chestnut; only the foals of two carriers are. New contract: no color comes in foals only, so e/e rolls at 0.005.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,6 +48,18 @@ const sealBrownNames = [
   'Chocolate Seal Brown',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
+// Percent of the whole breed: the shade weights on the 0.5 of e/e.
+const chestnutShares = [
+  ['Standard Chestnut', 0.145],
+  ['Red Chestnut', 0.16],
+  ['Light Chestnut', 0.055],
+  ['Golden Chestnut', 0.035],
+  ['Dark Chestnut', 0.0525],
+  ['Liver Chestnut', 0.0525],
+];
+const chestnutNames = chestnutShares.map(([name]) => name);
+// A rare coat is checked within 4.2 sampling deviations of its own share.
+const rareTolerance = percent => 4.2 * 100 * Math.sqrt(((percent / 100) * (1 - percent / 100)) / rolls);
 
 describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
   let profile;
@@ -82,8 +97,8 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
-  it('never rolls a Chestnut, a light Bay, or any non-bay-family coat', () => {
-    expect(genotypeHasChestnut).toBe(false);
+  it('rolls the Chestnut pair, and no coat outside the bay, seal brown, black and chestnut names', () => {
+    expect(genotypeHasChestnut).toBe(true);
     const known = new Set([
       'Standard Bay',
       'Mahogany Bay',
@@ -94,22 +109,34 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
       'Wild Bay',
       ...sealBrownNames,
       ...blackNames,
+      ...chestnutNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect(counts.has('Light Bay')).toBe(false);
   });
 
-  it('rolls the families at the targets: bay 84, seal brown 11, black 5', () => {
-    near(['Standard Bay', 'Mahogany Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'], 84, 0.15);
-    near(sealBrownNames, 11, 0.15);
-    near(blackNames, 5, 0.15);
+  it('rolls the families at the targets: bay 83.58, seal brown 10.945, black 4.975, chestnut 0.5', () => {
+    near(
+      ['Standard Bay', 'Mahogany Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
+      83.58,
+      0.15,
+    );
+    near(sealBrownNames, 10.945, 0.15);
+    near(blackNames, 4.975, 0.15);
+    near(chestnutNames, 0.5, rareTolerance(0.5));
+  });
+
+  it('rolls each Chestnut shade at its own rare share', () => {
+    for (const [name, percent] of chestnutShares) {
+      near([name], percent, rareTolerance(percent));
+    }
   });
 
   it('rolls each bay shade at its share: the researched 40 / 60 of Standard and Mahogany keeps its proportion', () => {
     // Old contract: Standard Bay 33.6 and Mahogany Bay 50.4 only. New contract (Equoria-j6cg4): Golden 9, Blood 12,
     // Copper 9 and Honey 5 in a hundred join, Standard and Mahogany share the other 65 as 26 and 39, and Wild Bay
-    // takes one part in a hundred of the 84.
-    const plainBay = 84 * 0.99;
+    // takes one part in a hundred of the bays (84 before Equoria-dklvd.2, 83.58 since).
+    const plainBay = 83.58 * 0.99;
     near(['Standard Bay'], 0.26 * plainBay, 0.15);
     near(['Mahogany Bay'], 0.39 * plainBay, 0.15);
     near(['Golden Bay'], 0.09 * plainBay, 0.15);
@@ -122,10 +149,10 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
     const weights = profile.shadeBias.Bay;
     const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
     for (const key of Object.keys(weights)) {
-      const base = (weights[key] / total) * 84;
+      const base = (weights[key] / total) * 83.58;
       for (const delta of [0.05, -0.05]) {
         const changed = Math.max(0, weights[key] + delta);
-        const shift = Math.abs((changed / (total - weights[key] + changed)) * 84 - base);
+        const shift = Math.abs((changed / (total - weights[key] + changed)) * 83.58 - base);
         expect([key, 0.15 < shift]).toEqual([key, true]);
       }
     }
@@ -153,8 +180,8 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
     expect(Math.abs((legTypes.get('coronet') ?? 0) / markedLegs - 0.57)).toBeLessThan(0.01);
   });
 
-  it('keeps the seed to the bay family: E/e and E/E only, every unrelated locus fixed', () => {
-    expect(profile.allowedAlleles.E_Extension).toEqual(['E/e', 'E/E']);
+  it('keeps the seed to the colors: E/e, E/E and the rare e/e, every unrelated locus fixed', () => {
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/e', 'E/E', 'e/e']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);

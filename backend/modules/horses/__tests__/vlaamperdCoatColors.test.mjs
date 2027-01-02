@@ -29,8 +29,13 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
- * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). Old contract: e/e 0, so no new horse is
+ * Chestnut, only the foal of two carriers. New contract: no color comes in foals only, so e/e takes 0.005 from E/e. Shares
+ * of the breed: Black 84.575, Bay 12.2584, Seal Brown 2.6666, Chestnut 0.5. The shares in the older text above are
+ * from before this ruling.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -72,28 +77,46 @@ const markingSeed = 20264602;
 const sealSeed = 20264603;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Nonfading Black'], percent: 42.5 },
-  { names: ['Fading Black'], percent: 42.5 },
-  { names: ['Golden Bay'], percent: 1.0989 },
-  { names: ['Standard Bay'], percent: 5.9829 },
-  { names: ['Mahogany Bay'], percent: 1.9536 },
-  { names: ['Blood Bay'], percent: 1.4652 },
-  { names: ['Copper Bay'], percent: 1.0989 },
-  { names: ['Honey Bay'], percent: 0.6105 },
-  { names: ['Wild Bay'], percent: 0.11 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.4467 })),
+  { names: ['Nonfading Black'], percent: 42.2875 },
+  { names: ['Fading Black'], percent: 42.2875 },
+  { names: ['Golden Bay'], percent: 1.0934 },
+  { names: ['Standard Bay'], percent: 5.953 },
+  { names: ['Mahogany Bay'], percent: 1.9438 },
+  { names: ['Blood Bay'], percent: 1.4579 },
+  { names: ['Copper Bay'], percent: 1.0934 },
+  { names: ['Honey Bay'], percent: 0.6075 },
+  { names: ['Wild Bay'], percent: 0.1095 },
+  ...sealNames.map(name => ({ names: [name], percent: 0.4444 })),
+  { names: ['Standard Chestnut'], percent: 0.145 },
+  { names: ['Red Chestnut'], percent: 0.16 },
+  { names: ['Light Chestnut'], percent: 0.055 },
+  { names: ['Golden Chestnut'], percent: 0.035 },
+  { names: ['Dark Chestnut'], percent: 0.0525 },
+  { names: ['Liver Chestnut'], percent: 0.0525 },
 ];
 const familyShareTargets = [
-  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 85 },
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 84.575 },
   {
     label: 'Bay',
     names: ['Golden Bay', 'Standard Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 12.32,
+    percent: 12.2584,
   },
-  { label: 'Seal Brown', names: sealNames, percent: 2.68 },
+  { label: 'Seal Brown', names: sealNames, percent: 2.6666 },
+  {
+    label: 'Chestnut',
+    names: [
+      'Standard Chestnut',
+      'Red Chestnut',
+      'Light Chestnut',
+      'Golden Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+    ],
+    percent: 0.5,
+  },
 ];
 const genotypeShareTargets = [
-  { label: 'Chestnut carrier E/e', percent: 20 },
+  { label: 'Chestnut carrier E/e', percent: 19.5 },
   { label: 'No Chestnut gene E/E', percent: 80 },
 ];
 const faceTargets = [
@@ -223,13 +246,13 @@ describe('Vlaamperd coat colors (Equoria-eypd9)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
   });
 
-  it('takes visible Chestnut 2 -> 0, keeps carriers and e/e allowed, and rolls no Chestnut', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 });
+  it('takes visible Chestnut 2 -> 0.5, keeps carriers and e/e allowed, and rolls e/e at its rare share', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.195, 'E/E': 0.8 });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(genotypeCounts['e/e']).toBe(0);
-    expect([...shadeCounts.keys()].filter(name => name.includes('Chestnut'))).toEqual([]);
-    // Old e/e 0.02: a 2-point move, inside the 5-point cap.
-    expect(0.02 - profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.02, 12);
+    const share = (genotypeCounts['e/e'] / wholeRolls) * 100;
+    expect(Math.abs(share - 0.5)).toBeLessThan(shareTolerance(0.5, wholeRolls, familyCap));
+    // Old e/e 0.02: a 1.5-point move, inside the 5-point cap.
+    expect(0.02 - profile.alleleWeights.E_Extension['e/e']).toBeCloseTo(0.015, 12);
   });
 
   it('keeps the agouti weights, Grey, shade tables and derived mean as the seed states them', () => {
@@ -270,7 +293,7 @@ describe('Vlaamperd coat colors (Equoria-eypd9)', () => {
     expect(deviationsInTolerance(100 / 6, sealRolls, shadeCap)).toBeGreaterThanOrEqual(4);
   });
 
-  it('rolls the Extension genotypes at their seeded shares (E/e 20%, E/E 80%)', () => {
+  it('rolls the Extension genotypes at their seeded shares (E/e 19.5%, E/E 80%)', () => {
     const counts = { 'Chestnut carrier E/e': genotypeCounts['E/e'], 'No Chestnut gene E/E': genotypeCounts['E/E'] };
     for (const { label, percent } of genotypeShareTargets) {
       expect([label, Math.abs((counts[label] / wholeRolls) * 100 - percent) < familyCap]).toEqual([label, true]);
@@ -297,7 +320,7 @@ describe('Vlaamperd coat colors (Equoria-eypd9)', () => {
     }
   });
 
-  it('rolls each color family within its tolerance (Black, Bay, Seal Brown)', () => {
+  it('rolls each color family within its tolerance (Black, Bay, Seal Brown, Chestnut)', () => {
     for (const { names, percent } of familyShareTargets) {
       near(names, percent, familyCap);
     }

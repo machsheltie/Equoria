@@ -8,6 +8,10 @@
  * 3 -> 0 points (within the 5-point cap), carriers E/e kept at 0.25 and e/e still an allowed genotype; face strip and snip
  * 0.02 -> 0.01 each (none 0.92); the per-leg chance stays and 5 points move within the leg type mix to the small mark
  * (coronet 0.60, sock 0.08, stocking 0.02).
+ *
+ * Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). Old contract: this migration leaves
+ * today's seed, with e/e 0. New contract: a later migration gives e/e 0.005 of the carriers' weight, so this one leaves the
+ * weights recorded in `replayed`, and foalColorsSoldMigrations.integration.test.mjs takes them on to the seed.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -55,6 +59,12 @@ const newMarkingBias = {
   maxLegsMarked: 4,
 };
 
+// What this migration leaves.
+const replayed = {
+  ...profile,
+  alleleWeights: { ...profile.alleleWeights, E_Extension: { 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 } },
+};
+
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   previous.alleleWeights.E_Extension = { ...oldExtension };
@@ -78,17 +88,17 @@ describe('Sanfratellano Chestnut and white markings step (Equoria-4vnp4)', () =>
 
   it('the seed and the database row carry the stepped extension weights and markings', () => {
     for (const p of [profile, row.breedGeneticProfile]) {
-      expect(p.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 });
+      expect(p.alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.245, 'E/E': 0.75 });
       expect(p.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
       expect(p.markingBias).toEqual(newMarkingBias);
     }
     expect(row.breedGeneticProfile).toEqual(profile);
   });
 
-  it('no weight moves more than 5 points, Chestnut and white only fall, carriers and agouti stay', () => {
+  it('no weight moves more than 5 points, Chestnut and white only fall, carriers give 0.005, agouti stays', () => {
     const e = profile.alleleWeights.E_Extension;
-    expect(oldExtension['e/e'] - e['e/e']).toBeCloseTo(0.03, 12);
-    expect(e['E/e']).toBe(oldExtension['E/e']);
+    expect(oldExtension['e/e'] - e['e/e']).toBeCloseTo(0.025, 12);
+    expect(oldExtension['E/e'] - e['E/e']).toBeCloseTo(0.005, 12);
     for (const key of Object.keys(oldExtension)) {
       expect(Math.abs(e[key] - oldExtension[key])).toBeLessThanOrEqual(0.05 + 1e-9);
     }
@@ -143,7 +153,7 @@ describe('Sanfratellano Chestnut and white markings step (Equoria-4vnp4)', () =>
     }
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches what it wrote and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -152,7 +162,7 @@ describe('Sanfratellano Chestnut and white markings step (Equoria-4vnp4)', () =>
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -169,7 +179,7 @@ describe('Sanfratellano Chestnut and white markings step (Equoria-4vnp4)', () =>
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights).toEqual({ E_Extension: profile.alleleWeights.E_Extension });
+      expect(result.breedGeneticProfile.alleleWeights).toEqual({ E_Extension: replayed.alleleWeights.E_Extension });
       expect(result.breedGeneticProfile.markingBias).toEqual({
         face: profile.markingBias.face,
         legSpecificProbabilities: profile.markingBias.legSpecificProbabilities,

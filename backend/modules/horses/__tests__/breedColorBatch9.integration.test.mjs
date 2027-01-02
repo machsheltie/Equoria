@@ -93,8 +93,15 @@ const copyOf = value => JSON.parse(JSON.stringify(value));
 // Equoria-wwrai (owner ruling Q-DESK-682 B; it authorises changing this test). Old contract: this migration leaves today's
 // seed file. New contract: batch 10 moved the Breton keys below again, so this one still ends at the values recorded here,
 // and breedColorBatch10.integration.test.mjs takes them on to the seed.
+// Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). 20270103195200_rare_chestnut_and_black moved the
+// Burguete Agouti keys again (rare black); foalColorsSoldMigrations.integration.test.mjs takes them on to the seed. Its
+// mean did not move.
 const movedAgain = {
   'Breton horse': { alleleWeights: approved['Breton horse'].alleleWeights },
+  'Burguete horse': {
+    allowedAlleles: approved['Burguete horse'].allowedAlleles,
+    alleleWeights: approved['Burguete horse'].alleleWeights,
+  },
 };
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);

@@ -14,10 +14,13 @@ const migration = new URL(
 
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
 // breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
+// Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). A later migration sells rare chestnut and black, so the
+// Extension weights this one leaves are recorded here too.
 const replayed = {
   ...profile,
   alleleWeights: {
     ...profile.alleleWeights,
+    E_Extension: { 'E/e': 0.3814, 'E/E': 0.6186 },
     A_Agouti: { 'A/a': 0.4, 'A/A': 0.32, 'A/At': 0.16, 'At/At': 0.02, 'At/a': 0.1 },
   },
 };
@@ -81,7 +84,7 @@ describe('Castillonnais founder profile (Equoria-al5q2)', () => {
       expect(row.breedGeneticProfile).toEqual({
         allowedAlleles: profile.allowedAlleles,
         alleleWeights: {
-          E_Extension: profile.alleleWeights.E_Extension,
+          E_Extension: replayed.alleleWeights.E_Extension,
           A_Agouti: replayed.alleleWeights.A_Agouti,
         },
         markingBias: profile.markingBias,

@@ -1,17 +1,19 @@
 // Expected coat shares for burgueteHorseCoatColors.test.mjs (Equoria-o6ofc, Equoria-2b6fq). Hard-coded, in percent of each
 // stream, from an exact enumeration of the approved genotype weights through the real namer; never read from the seed
-// under test.
+// under test. Equoria-dklvd.2 (owner ruling Q-DESK-1327): a/a 0.005, so a few new horses are Black and the bays and seal
+// browns make room; before, Black came in foals only. The forced stream names its own pairs and did not move.
 export const expected = {
   gray: 0,
   genotypes: [
     ['E_Extension e/e', 50],
     ['E_Extension E/e', 32],
     ['E_Extension E/E', 18],
-    ['A_Agouti A/a', 44.54],
-    ['A_Agouti A/A', 27.72],
-    ['A_Agouti A/At', 14],
-    ['A_Agouti At/At', 1.75],
-    ['A_Agouti At/a', 11.25],
+    ['A_Agouti A/a', 44.32],
+    ['A_Agouti A/A', 27.58],
+    ['A_Agouti A/At', 13.93],
+    ['A_Agouti At/At', 1.74],
+    ['A_Agouti At/a', 11.19],
+    ['A_Agouti a/a', 0.5],
     ['A_Agouti A+/A', 0.28],
     ['A_Agouti A+/a', 0.46],
     ['D_Dun nd1/nd1', 10],
@@ -20,25 +22,27 @@ export const expected = {
   ],
   flags: [],
   whole: [
-    ['Standard Bay', 21.1337],
+    ['Standard Bay', 21.02835],
     ['Red Chestnut', 16],
     ['Standard Chestnut', 14.5],
-    ['Mahogany Bay', 6.9008],
+    ['Mahogany Bay', 6.8664],
     ['Light Chestnut', 5.5],
     ['Dark Chestnut', 5.25],
     ['Liver Chestnut', 5.25],
-    ['Blood Bay', 5.1756],
-    ['Golden Bay', 3.8817],
-    ['Copper Bay', 3.8817],
+    ['Blood Bay', 5.1498],
+    ['Golden Bay', 3.86235],
+    ['Copper Bay', 3.86235],
     ['Golden Chestnut', 3.5],
-    ['Honey Bay', 2.1565],
-    ['Standard Seal Brown', 1.08355],
-    ['Light Seal Brown', 1.08355],
-    ['Black Seal Brown', 1.08355],
-    ['Chocolate Seal Brown', 1.08355],
-    ['Dark Seal Brown', 1.0829],
-    ['Mahogany Seal Brown', 1.0829],
+    ['Honey Bay', 2.14575],
+    ['Standard Seal Brown', 1.07739],
+    ['Light Seal Brown', 1.07739],
+    ['Black Seal Brown', 1.07739],
+    ['Chocolate Seal Brown', 1.07739],
+    ['Dark Seal Brown', 1.07772],
+    ['Mahogany Seal Brown', 1.07772],
     ['Wild Bay', 0.37],
+    ['Nonfading Black', 0.125],
+    ['Fading Black', 0.125],
   ],
   wholeRare: [],
   forced: [
@@ -62,7 +66,7 @@ export const expected = {
     ['Golden Chestnut', 1.75],
     ['Honey Bay', 1.6875],
   ],
-  foalOnly: ['Black'],
+  foalOnly: [],
   shades: [
     [
       'Chestnut',
@@ -102,5 +106,5 @@ export const expected = {
     ],
     ['Black', { A_Agouti: 'a/a' }, { 'Nonfading Black': 50, 'Fading Black': 50 }],
   ],
-  everyName: ['Bay', 'Chestnut', 'Seal Brown', 'Wild Bay'],
+  everyName: ['Bay', 'Black', 'Chestnut', 'Seal Brown', 'Wild Bay'],
 };

@@ -4,7 +4,7 @@
  * whole generated breed:
  *   Bay 86%        Standard 32.68, Golden 4.3, Blood 8.6, Copper 6.02, Mahogany 30.96, Honey 3.44, Wild 0
  *   Brown 14%      the bead's "Brown (type unresolved)", mapped to Seal Brown (owner ruling Q-DESK-672)
- * The two add to 100: no unknown share, no chestnut, no black (E/E only, no a/a). Seal Brown is At/At and At/a
+ * The two add to 100 in the bead: no unknown share, no chestnut (E/E only). Seal Brown is At/At and At/a
  * under the 20% At split (At/At 0.04 of the A/A copies, At/a 0.2 of the A/a copies); with original A/A 0.375 and
  * A/a 0.625 the rule reaches exactly 14, so no owner question is needed. The bead has no Seal Brown shade
  * targets: all six are 1/6 of 14 = 2.3333 (ruling, 0.167 each). No roan, dun, cream or other modifier is
@@ -16,6 +16,10 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). Old contract: no a/a, so Black
+ * comes in foals only. New contract: no color comes in foals only, so a/a rolls at 0.005; Bay is 85.57, Seal Brown 13.93
+ * and Black 0.5 of the breed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,18 +48,23 @@ const sealBrownNames = [
 ];
 
 // Hard-coded from the bead (Equoria-in9yu).
-const shares = { bay: 86, sealBrown: 14 };
+// Since Equoria-dklvd.2 both make room for black.
+const shares = { bay: 85.57, sealBrown: 13.93, black: 0.5 };
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const blackShadePercent = 0.25;
+// A rare coat is checked within 4.2 sampling deviations of its own share.
+const rareTolerance = (percent, rolls) => 4.2 * 100 * Math.sqrt(((percent / 100) * (1 - percent / 100)) / rolls);
 // Wild Bay (A+) is counted inside bay and has no shade weight, so the six weighted shades share the rest of bay.
 const wildBay = 0.74;
-const shadedBay = 85.26;
-const sealShadePercent = 14 / 6;
+const shadedBay = 84.83;
+const sealShadePercent = 13.93 / 6;
 const shadeChecks = [
-  { names: ['Standard Bay'], percent: 32.3988, family: 'Bay', key: 'standard', familyPercent: shadedBay },
-  { names: ['Golden Bay'], percent: 4.263, family: 'Bay', key: 'light', familyPercent: shadedBay },
-  { names: ['Blood Bay'], percent: 8.526, family: 'Bay', key: 'blood', familyPercent: shadedBay },
-  { names: ['Copper Bay'], percent: 5.9682, family: 'Bay', key: 'copper', familyPercent: shadedBay },
-  { names: ['Mahogany Bay'], percent: 30.6936, family: 'Bay', key: 'dark', familyPercent: shadedBay },
-  { names: ['Honey Bay'], percent: 3.4104, family: 'Bay', key: 'honey', familyPercent: shadedBay },
+  { names: ['Standard Bay'], percent: 32.2354, family: 'Bay', key: 'standard', familyPercent: shadedBay },
+  { names: ['Golden Bay'], percent: 4.2415, family: 'Bay', key: 'light', familyPercent: shadedBay },
+  { names: ['Blood Bay'], percent: 8.483, family: 'Bay', key: 'blood', familyPercent: shadedBay },
+  { names: ['Copper Bay'], percent: 5.9381, family: 'Bay', key: 'copper', familyPercent: shadedBay },
+  { names: ['Mahogany Bay'], percent: 30.5388, family: 'Bay', key: 'dark', familyPercent: shadedBay },
+  { names: ['Honey Bay'], percent: 3.3932, family: 'Bay', key: 'honey', familyPercent: shadedBay },
   { names: ['Standard Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'standard' },
   { names: ['Dark Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'dark' },
   { names: ['Light Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'light' },
@@ -64,7 +73,7 @@ const shadeChecks = [
   { names: ['Chocolate Seal Brown'], percent: sealShadePercent, family: 'Seal Brown', key: 'chocolate' },
 ].map(check => ({
   ...check,
-  familyPercent: check.familyPercent ?? 14,
+  familyPercent: check.familyPercent ?? 13.93,
   tolerance: 0.15,
 }));
 
@@ -121,9 +130,10 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
   const nearTarget = (sample, names, target, tolerance) =>
     expect([names, Math.abs(sharePercent(sample, names) - target) < tolerance]).toEqual([names, true]);
 
-  it('rolls bay 86 and seal brown 14 (the bead brown)', () => {
+  it('rolls bay 85.57, seal brown 13.93 (the bead brown) and black 0.5', () => {
     nearTarget(family, bayNames, shares.bay, 0.3);
     nearTarget(family, sealBrownNames, shares.sealBrown, 0.3);
+    nearTarget(family, blackNames, shares.black, rareTolerance(shares.black, familyRolls));
   });
 
   it('rolls each bay and seal brown shade at its share of the whole breed (own larger stream)', () => {
@@ -132,13 +142,19 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     }
   });
 
+  it('rolls each black shade at its own rare share', () => {
+    for (const name of blackNames) {
+      nearTarget(shades, [name], blackShadePercent, rareTolerance(blackShadePercent, shadeRolls));
+    }
+  });
+
   it('rolls Wild Bay from the A+ allele at its small share, not from a shade weight', () => {
     nearTarget(shades, ['Wild Bay'], wildBay, 0.05);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
-  it('rolls only bay and seal brown: no white, gray, roan, dun, pinto or off-list genotype', () => {
-    const known = new Set([...bayNames, ...sealBrownNames]);
+  it('rolls only bay, seal brown and the rare black: no white, gray, roan, dun, pinto or off-list genotype', () => {
+    const known = new Set([...bayNames, ...sealBrownNames, ...blackNames]);
     for (const sample of [family, shades]) {
       expect([...sample.counts.keys()].filter(name => !known.has(name))).toEqual([]);
       expect([...sample.flags]).toEqual([]);
@@ -160,7 +176,7 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     }
   });
 
-  it('keeps the seed file honest: only A varies (E is fixed at E/E, so no chestnut or black), and the A split is the 20% At rule', () => {
+  it('keeps the seed file honest: only A varies (E is fixed at E/E, so no chestnut), and the A split is the 20% At rule', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (locus !== 'A_Agouti') {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -168,7 +184,7 @@ describe('Yorkshire Coach Horse coat colors (Equoria-in9yu)', () => {
     }
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
     expect(profile.allowedAlleles.A_Agouti.sort()).toEqual(
-      ['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'A+/A', 'A+/A+', 'A+/At', 'A+/a'].sort(),
+      ['A/A', 'A/At', 'A/a', 'At/At', 'At/a', 'A+/A', 'A+/A+', 'A+/At', 'A+/a', 'a/a'].sort(),
     );
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);

@@ -1,7 +1,7 @@
 /**
  * Auvergne coat colors against the real database (Equoria-euu1q): one breed data set. The
  * database profile of Auvergne is its seed file, and rolling new horses from the database profile
- * reaches only the Bay and Seal Brown shades.
+ * reaches the Bay and Seal Brown shades and, rarely, the Chestnut and Black ones.
  *
  * Real DB, real generator, seeded RNG, no mocks.
  */
@@ -37,7 +37,7 @@ describe('Auvergne coat colors in the real database (Equoria-euu1q)', () => {
     expect(dbProfile).toEqual(seedProfile);
   });
 
-  it('rolling from the database profile reaches only the Bay and Seal Brown shades', () => {
+  it('rolling from the database profile reaches the Bay, Seal Brown, Chestnut and Black shades and no other', () => {
     const rng = seededRng(20261211);
     const names = new Set();
     for (let i = 0; i < 20000; i++) {
@@ -60,6 +60,16 @@ describe('Auvergne coat colors in the real database (Equoria-euu1q)', () => {
         'Black Seal Brown',
         'Mahogany Seal Brown',
         'Chocolate Seal Brown',
+        // Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test).
+        // Old contract: no new horse is chestnut or black. New contract: a few are.
+        'Standard Chestnut',
+        'Red Chestnut',
+        'Light Chestnut',
+        'Golden Chestnut',
+        'Dark Chestnut',
+        'Liver Chestnut',
+        'Nonfading Black',
+        'Fading Black',
       ].sort(),
     );
   });

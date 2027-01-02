@@ -11,6 +11,7 @@
  *   7b, Burmese Horse: cream and roan leave the breed (Q-DESK-760). Old contract: two carriers could pass them on. New
  *   contract: their foals have neither.
  *   Equoria-2b6fq, Burguete horse: no new horse is black (Q-DESK-760), but two carriers can still have a black foal.
+ *   Equoria-dklvd.2 (Q-DESK-1327): a few new ones are black again, so the color does not come in foals only.
  */
 import { describe, it, expect } from '@jest/globals';
 import { foalPairs, readBreed, rollMarkings } from './coatStreamSuite.mjs';

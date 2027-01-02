@@ -1,6 +1,6 @@
 /**
  * Bardigiano against the real database (Equoria-9f1hr): one breed data set. The database row is the
- * seed file, so the corrected colors (no Chestnut, no light Bay, restrained white) reach the game.
+ * seed file, so the corrected colors (rare Chestnut, every Bay shade, restrained white) reach the game.
  * Real DB (equoria_test lane), no mocks.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -35,10 +35,12 @@ describe('Bardigiano in the real database (Equoria-9f1hr)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('has no Chestnut genotype, every Bay shade, and no blaze, snip, sock or stocking', () => {
+  it('has the rare Chestnut genotype, every Bay shade, and no blaze, snip, sock or stocking', () => {
     const profile = row.breedGeneticProfile;
-    expect(profile.allowedAlleles.E_Extension).not.toContain('e/e');
-    expect(profile.alleleWeights.E_Extension['e/e']).toBeUndefined();
+    // Equoria-dklvd.2 (owner ruling Q-DESK-1327, which authorises changing this test). Old contract: no e/e, so
+    // Chestnut came in foals only. New contract: a few new horses are Chestnut.
+    expect(profile.allowedAlleles.E_Extension).toContain('e/e');
+    expect(profile.alleleWeights.E_Extension['e/e']).toBe(0.005);
     // Owner ruling 2026-12-17 (Equoria-j6cg4; authorises changing this test). Old contract, from a color audit: no
     // light Bay. New contract: a breed that is bay has every bay shade.
     expect(Object.keys(profile.shadeBias.Bay).sort()).toEqual([
