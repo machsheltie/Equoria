@@ -38,9 +38,9 @@
  *   Palomino (3)                1.138%         selectShade family            1,800,000   0.0494 (1.45 sd)      0.0969 (2.84 sd)
  *   Buckskin (3)                1.555%         selectShade family            1,800,000   0.0597 (1.63 sd)      0.0371 (1.09 sd)
  *   Smoky Black (1)             0.850%         selectShade family            1,800,000   exact (all one shade) exact
- *   Bay Pearl (3)               never rolls    selectShade family            1,800,000   0.0470 (1.38 sd)      0.0536 (1.47 sd)
- *   Chestnut Pearl (3)          never rolls    selectShade family            1,800,000   0.0468 (1.37 sd)      0.0879 (2.57 sd)
- *   Black Pearl (3)             never rolls    selectShade family            1,800,000   0.0612 (1.79 sd)      0.0436 (1.28 sd)
+ *   Bay Pearl (3)               0.021%         selectShade family            1,800,000   0.0470 (1.38 sd)      0.0536 (1.47 sd)
+ *   Chestnut Pearl (3)          0.015%         selectShade family            1,800,000   0.0468 (1.37 sd)      0.0879 (2.57 sd)
+ *   Black Pearl (3)             0.011%         selectShade family            1,800,000   0.0612 (1.79 sd)      0.0436 (1.28 sd)
  *   Palomino Pearl (3)          0.012%         selectShade family            1,800,000   0.0923 (2.70 sd)      0.0738 (2.02 sd)
  *   Buckskin Pearl (3)          0.016%         selectShade family            1,800,000   0.0446 (1.31 sd)      0.0861 (2.52 sd)
  *   Smoky Black Pearl (3)       0.009%         selectShade family            1,800,000   0.0372 (1.02 sd)      0.0433 (1.19 sd)
@@ -52,11 +52,11 @@
  *   Seal Brown, each of 6      16.6667% each    seal                            900,000   0.0466 (1.26 sd)      0.0822 (2.23 sd)
  *   genotypes (25 pairs)       as seeded        whole                         1,000,000   0.1106 (2.41 sd)      0.0648 (2.34 sd)
  * Palomino, Buckskin and Smoky Black Pearl roll on a founder only through Cream plus Pearl; Bay, Chestnut and Black Pearl need two
- * Pearl copies, which are not allowed, so their tables are checked by selectShade alone. Seal Buckskin has no shadeBias entry
+ * Pearl copies, which are rare, so their tables are checked by selectShade. Seal Buckskin has no shadeBias entry
  * (0.2506 percent of founders), so it is a named check in the whole stream and in sealModifiers. Every seal brown modifier the namer
  * can produce here has its own named check (Seal Brown Roan, Seal Brown Pearl Cream, Seal Buckskin); Seal Dun and Seal Brown
- * Dunskin cannot roll because D_Dun allows no true dun pair (nd1/nd2 is not dun); Seal Perlino and Seal Pearl cannot roll because Cr/Cr
- * and prl/prl are not allowed (asserted below). Name lists include every name the profile rolls on any seed (the stream also fails on
+ * Dunskin cannot roll because D_Dun allows no true dun pair (nd1/nd2 is not dun); Seal Perlino, Seal Perlino Pearl and Seal Pearl need two
+ * copies and are in the two groups below. Name lists include every name the profile rolls on any seed (the stream also fails on
  * an unlisted name). Doubling or halving the 0.005 weight moves the Rn/rn share by 0.25 to 0.5 points, five to ten times its
  * tolerance, so it fails (tested below); on the old seed the Roan genotype, allowed-pair, family and name checks all fail.
  *
@@ -73,6 +73,17 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams and two Pearls are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it
+ * authorizes changing this test). Old contract: a new horse has at most one Cream and one Pearl, two are for foals. New
+ * contract: a new horse can have two Creams (0.13 percent) or two Pearls (0.1 percent), taken from the share of one copy
+ * (6.87 and 0.9 percent), so the totals of 7 percent Cream and 1 percent Pearl carriers stay.
+ * In the whole stream a color with one Cream is 98.14 percent of what it was and a color without Cream 99.9 percent, so
+ * the visible Roan family is 0.2742 percent of founders. Fourteen names of two Creams or two Pearls are new in wholeNames, each
+ * expected at least once, and the two groups have a share of their own; the rarer names are in the group and proven from the
+ * genes. Bay (0.021), Chestnut (0.015) and Black Pearl (0.011 percent) do roll on a founder, and so do Seal Perlino and Seal
+ * Pearl. The forced streams fix Cream and Pearl at no or one copy, as before, so their shares do not change.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -85,6 +96,8 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithPearls } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mangalarga Marchador.txt');
@@ -141,51 +154,65 @@ const streams = {
 // generator, namer and shade slots; never read from the seed under test).
 const grayShare = 45;
 const wholeNames = [
-  ['Standard Bay', 10.13363],
-  ['Fading Black', 5.70016],
-  ['Nonfading Black', 5.70016],
-  ['Red Chestnut', 4.88585],
-  ['Standard Chestnut', 4.4278],
-  ['Mahogany Bay', 3.30894],
-  ['Blood Bay', 2.48171],
-  ['Copper Bay', 1.86128],
-  ['Golden Bay', 1.86128],
-  ['Light Chestnut', 1.67951],
-  ['Dark Chestnut', 1.60317],
-  ['Liver Chestnut', 1.60317],
-  ['Golden Chestnut', 1.06878],
-  ['Honey Bay', 1.03404],
-  ['Smoky Black', 0.84951],
-  ['Classic Buckskin', 0.69348],
-  ['Black Seal Brown', 0.56052],
-  ['Chocolate Seal Brown', 0.56052],
-  ['Dark Seal Brown', 0.56052],
-  ['Light Seal Brown', 0.56052],
-  ['Mahogany Seal Brown', 0.56052],
-  ['Standard Seal Brown', 0.56052],
-  ['Golden Buckskin', 0.4315],
-  ['Classic Palomino', 0.39821],
-  ['Golden Palomino', 0.28443],
-  ['Buttermilk Buckskin', 0.26198],
-  ['Seal Buckskin', 0.2506],
-  ['Wild Bay', 0.18169],
-  ['Light Palomino', 0.17066],
-  ['Copper Buckskin', 0.15411],
-  ['Dark Palomino', 0.13653],
-  ['Bay Roan', 0.10484],
-  ['Chocolate Palomino', 0.09102],
-  ['Red Roan', 0.07673],
-  ['Blue Roan', 0.06156],
-  ['Isabella Palomino', 0.05689],
-  ['Seal Brown Roan', 0.01816],
-  ['Buckskin Pearl', 0.01565],
-  ['Wild Buckskin', 0.01354],
-  ['Palomino Pearl', 0.01155],
-  ['Smoky Black Pearl', 0.00862],
-  ['Buckskin Roan', 0.00781],
-  ['Palomino Roan', 0.00572],
-  ['Seal Brown Pearl Cream', 0.00254],
-  ['Wild Buckskin Pearl', 0.00014],
+  ['Standard Bay', 10.1235],
+  ['Fading Black', 5.69446],
+  ['Nonfading Black', 5.69446],
+  ['Red Chestnut', 4.88096],
+  ['Standard Chestnut', 4.42337],
+  ['Mahogany Bay', 3.30563],
+  ['Blood Bay', 2.47922],
+  ['Copper Bay', 1.85942],
+  ['Golden Bay', 1.85942],
+  ['Light Chestnut', 1.67783],
+  ['Dark Chestnut', 1.60157],
+  ['Liver Chestnut', 1.60157],
+  ['Golden Chestnut', 1.06771],
+  ['Honey Bay', 1.03301],
+  ['Smoky Black', 0.83373],
+  ['Classic Buckskin', 0.6806],
+  ['Black Seal Brown', 0.55995],
+  ['Chocolate Seal Brown', 0.55995],
+  ['Dark Seal Brown', 0.55995],
+  ['Light Seal Brown', 0.55995],
+  ['Mahogany Seal Brown', 0.55995],
+  ['Standard Seal Brown', 0.55995],
+  ['Golden Buckskin', 0.42348],
+  ['Classic Palomino', 0.39081],
+  ['Golden Palomino', 0.27915],
+  ['Buttermilk Buckskin', 0.25711],
+  ['Seal Buckskin', 0.24595],
+  ['Wild Bay', 0.18151],
+  ['Light Palomino', 0.16749],
+  ['Copper Buckskin', 0.15124],
+  ['Dark Palomino', 0.13399],
+  ['Bay Roan', 0.10473],
+  ['Chocolate Palomino', 0.08933],
+  ['Red Roan', 0.07665],
+  ['Blue Roan', 0.06142],
+  ['Isabella Palomino', 0.05583],
+  ['Perlino', 0.02862],
+  ['Cremello', 0.02124],
+  ['Bay Pearl', 0.02079],
+  ['Seal Brown Roan', 0.01812],
+  ['Smoky Cream', 0.01586],
+  ['Buckskin Pearl', 0.01535],
+  ['Chestnut Pearl', 0.01527],
+  ['Wild Buckskin', 0.01329],
+  ['Black Pearl', 0.0114],
+  ['Palomino Pearl', 0.01134],
+  ['Smoky Black Pearl', 0.00846],
+  ['Buckskin Roan', 0.00767],
+  ['Palomino Roan', 0.00561],
+  ['Seal Perlino', 0.00468],
+  ['Seal Pearl', 0.00338],
+  ['Seal Brown Pearl Cream', 0.0025],
+  ['Perlino Pearl', 0.00029],
+  ['Wild Perlino', 0.00025],
+  ['Cremello Pearl', 0.00021],
+  ['Wild Bay Pearl', 0.00018],
+  ['Smoky Cream Pearl', 0.00016],
+  ['Perlino Roan', 0.00015],
+  ['Wild Buckskin Pearl', 0.00013],
 ];
 const rareNames = [
   ['Bay Roan', 10.248],
@@ -254,8 +281,36 @@ const sealShades = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const roanFamilyShares = { whole: 0.275, rare: 37.5, sealModifiers: 13.685 };
+const roanFamilyShares = { whole: 0.2742, rare: 37.5, sealModifiers: 13.685 };
 const sealNames = ['Seal Brown Roan', 'Seal Brown Pearl Cream', 'Seal Buckskin', ...sealShades];
+// Every name of a new horse with two Creams, and of one with two Pearls and no Cream, that is not gray. wholeNames asks for
+// each one expected at least once in the whole stream; the others are in the shares of the two groups.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Pearl',
+  'Perlino',
+  'Perlino Pearl',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Seal Perlino Pearl',
+  'Smoky Cream',
+  'Smoky Cream Pearl',
+  'Wild Perlino',
+  'Wild Perlino Pearl',
+];
+const twoPearlNames = [
+  'Bay Pearl',
+  'Black Pearl',
+  'Black Pearl Roan',
+  'Chestnut Pearl',
+  'Chestnut Pearl Roan',
+  'Seal Pearl',
+  'Wild Bay Pearl',
+];
+const twoCopyFamilies = [
+  { label: 'two Creams', names: twoCreamNames, percent: 0.0715 },
+  { label: 'two Pearls', names: twoPearlNames, percent: 0.05115 },
+];
 const genotypeShares = [
   ['E_Extension', 'e/e', 30],
   ['E_Extension', 'E/e', 42],
@@ -269,7 +324,8 @@ const genotypeShares = [
   ['A_Agouti', 'At/At', 1.04],
   ['A_Agouti', 'At/a', 8.4],
   ['Cr_Cream', 'n/n', 93],
-  ['Cr_Cream', 'n/Cr', 7],
+  ['Cr_Cream', 'n/Cr', 6.87],
+  ['Cr_Cream', 'Cr/Cr', 0.13],
   ['D_Dun', 'nd1/nd1', 10],
   ['D_Dun', 'nd1/nd2', 15],
   ['D_Dun', 'nd2/nd2', 75],
@@ -281,7 +337,8 @@ const genotypeShares = [
   ['SB1_Sabino1', 'n/n', 95],
   ['SB1_Sabino1', 'SB1/n', 5],
   ['Prl_Pearl', 'n/n', 99],
-  ['Prl_Pearl', 'n/prl', 1],
+  ['Prl_Pearl', 'n/prl', 0.9],
+  ['Prl_Pearl', 'prl/prl', 0.1],
 ];
 const flagShares = [
   ['hasTobiano', 5],
@@ -382,7 +439,7 @@ const runStream = (profile, { rolls, seeds, forced }) => {
   let offList = 0;
   for (let i = 0; i < rolls; i++) {
     const genotype = generateGenotype(use, rng);
-    const phenotype = calculateBreedPhenotype(genotype, use, shadeRng);
+    const phenotype = namedBreedPhenotype(genotype, use, shadeRng);
     for (const [locus, pair] of Object.entries(genotype)) {
       if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
         offList++;
@@ -443,7 +500,7 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     expect(whole.offList + rare.offList + seal.offList + sealModifiers.offList).toBe(0);
   });
 
-  it('allows classic Roan as one copy only, and no lethal or two-copy founder genetics', () => {
+  it('allows classic Roan as one copy only, two Creams and two Pearls, and no lethal founder genetics', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
@@ -451,8 +508,8 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.disallowedCombinations).toEqual({});
-    expect(profile.allowedAlleles.Cr_Cream).not.toContain('Cr/Cr');
-    expect(profile.allowedAlleles.Prl_Pearl).not.toContain('prl/prl');
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n', 'n/prl', 'prl/prl']);
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       for (const pair of pairs) {
         expect([locus, pair, isLethalCombination(locus, pair)]).toEqual([locus, pair, false]);
@@ -463,7 +520,7 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     }
   });
 
-  it('moves only the Roan weights (rn/rn 1 -> 0.995, Rn/rn 0.005) and leaves every other weight and marking alone', () => {
+  it('moves only the Roan weights (rn/rn 1 -> 0.995, Rn/rn 0.005) and leaves every other weight, the totals of Cream and Pearl and every marking alone', () => {
     const w = profile.alleleWeights;
     expect(w.Rn_Roan).toEqual({ 'rn/rn': 0.995, 'Rn/rn': 0.005 });
     expect(w.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
@@ -477,12 +534,12 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
       'A+/A': 0.0017,
       'A+/a': 0.0034,
     });
-    expect(w.Cr_Cream).toEqual({ 'n/n': 0.93, 'n/Cr': 0.07 });
+    expect(w.Cr_Cream).toEqual({ 'n/n': 0.93, 'n/Cr': 0.0687, 'Cr/Cr': 0.0013 });
     expect(w.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(w.G_Gray).toEqual({ 'g/g': 0.55, 'G/g': 0.35, 'G/G': 0.1 });
     expect(w.TO_Tobiano).toEqual({ 'to/to': 0.95, 'TO/to': 0.05 });
     expect(w.SB1_Sabino1).toEqual({ 'n/n': 0.95, 'SB1/n': 0.05 });
-    expect(w.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.01 });
+    expect(w.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.009, 'prl/prl': 0.001 });
     expect(w.Z_Silver).toEqual({ 'n/n': 1 });
     expect(profile.markingBias.face).toEqual({ none: 0.32, star: 0.24, strip: 0.16, blaze: 0.16, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.4);
@@ -519,7 +576,7 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     }
   });
 
-  it('rolls gray at 45 percent and the visible Roan family at 0.275 percent of founders (0.5 percent carriers, grey hides roan)', () => {
+  it('rolls gray at 45 percent and the visible Roan family at 0.2742 percent of founders (0.5 percent carriers, grey hides roan)', () => {
     near('gray', shareOf(whole, ['GREY']), grayShare, whole.rolls, familyCap);
     near('roan family', shareOf(whole, roanNames), roanFamilyShares.whole, whole.rolls, rareCap);
   });
@@ -528,9 +585,17 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     for (const [name, percent] of wholeNames) {
       near(name, shareOf(whole, [name]), percent, whole.rolls, shadeCap);
     }
-    expect([...whole.names.keys()].filter(name => name !== 'GREY' && !wholeNames.some(([n]) => n === name))).toEqual(
-      [],
-    );
+    const known = new Set([...wholeNames.map(([name]) => name), ...twoCreamNames, ...twoPearlNames]);
+    expect([...whole.names.keys()].filter(name => name !== 'GREY' && !known.has(name))).toEqual([]);
+  });
+
+  it('sells exactly these colors with two Creams or with two Pearls, each group at its share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    expect(namesWithPearls(profile, 'prl/prl')).toEqual(twoPearlNames);
+    expect(namesWithPearls(profile, 'n/prl').filter(name => name.includes('Pearl'))).toEqual([]);
+    for (const { label, names, percent } of twoCopyFamilies) {
+      near(label, shareOf(whole, names), percent, whole.rolls, familyCap);
+    }
   });
 
   it('rolls every coat the rare-gene stream (Roan, Cream and Pearl each half) can name, and its Roan family', () => {
@@ -588,7 +653,15 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Brown Roan', 'Seal Brown Pearl Cream', 'Seal Buckskin']);
+    const checked = new Set([
+      'Seal Brown',
+      'Seal Brown Roan',
+      'Seal Brown Pearl Cream',
+      'Seal Buckskin',
+      'Seal Pearl',
+      'Seal Perlino',
+      'Seal Perlino Pearl',
+    ]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
@@ -649,6 +722,7 @@ describe('Mangalarga Marchador classic Roan (Equoria-9mc2v)', () => {
     const checks = [
       ...rolled.map(([l, p, percent]) => [l + p, percent, whole.rolls, percent < 1 ? rareCap : familyCap]),
       ...flagShares.map(([flag, percent]) => [flag, percent, whole.rolls, familyCap]),
+      ...twoCopyFamilies.map(({ label, percent }) => [label, percent, whole.rolls, familyCap]),
       ['gray', grayShare, whole.rolls, familyCap],
       ['roan family', roanFamilyShares.whole, whole.rolls, rareCap],
       ['rare roan family', roanFamilyShares.rare, rare.rolls, familyCap],
