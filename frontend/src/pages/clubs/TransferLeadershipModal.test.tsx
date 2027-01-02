@@ -1,0 +1,293 @@
+/**
+ * Transfer Leadership in a club with more members than one page (Equoria-1g867): every member
+ * can be reached and chosen, the choice stays while more are read, and a list that did not load
+ * says so instead of "No other members". The real modal, hooks and api-client; MSW stubs the
+ * HTTP boundary with a small club of three members a page.
+ */
+
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import type { ClubMembership } from '@/lib/api-client';
+import { TransferLeadershipModal } from './TransferLeadershipModal';
+
+const club5 = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1/clubs/5`;
+const pageSize = 3;
+const president = { id: 'p-1', username: 'Rider 1' };
+const club = {
+  id: 5,
+  name: 'Moonriders',
+  type: 'discipline',
+  category: 'Dressage',
+  description: 'Night riders.',
+  leader: president,
+  memberCount: 8,
+  createdAt: '2026-01-01T00:00:00Z',
+};
+const membership = { id: 1, role: 'president', joinedAt: club.createdAt, club } as ClubMembership;
+const nobodyElse = 'No other members to transfer leadership to.';
+
+/** The ids of the club's members on the "server", and the cursors it was asked for. */
+let stored: number[];
+let asked: (string | null)[];
+/** Answers a request instead of the club, while it gives something. */
+let instead: (cursor: string | null) => Response | undefined | Promise<Response | undefined>;
+let handedTo: string[];
+
+function answer(cursor: string | null) {
+  const from = stored.filter((id) => id > Number(cursor ?? 0));
+  const shown = from.slice(0, pageSize);
+  const hasMore = from.length > pageSize;
+  return HttpResponse.json({
+    club: {
+      ...club,
+      members: shown.map((id) => ({
+        id,
+        user: { id: `p-${id}`, username: `Rider ${id}` },
+        role: id === 1 ? 'president' : 'member',
+        joinedAt: club.createdAt,
+      })),
+    },
+    pageInfo: { hasMore, nextCursor: hasMore ? String(shown.at(-1)) : null },
+  });
+}
+
+const broken = () => HttpResponse.json({ message: 'boom' }, { status: 500 });
+const nextPageBroken = (cursor: string | null) => (cursor ? broken() : undefined);
+
+beforeEach(() => {
+  stored = [1, 2, 3, 4, 5, 6, 7, 8];
+  asked = [];
+  handedTo = [];
+  instead = () => undefined;
+  server.use(
+    http.get(club5, async ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get('cursor');
+      asked.push(cursor);
+      return (await instead(cursor)) ?? answer(cursor);
+    }),
+    http.patch(`${club5}/transfer-leadership`, async ({ request }) => {
+      handedTo.push(((await request.json()) as { newPresidentId: string }).newPresidentId);
+      return HttpResponse.json({ success: true });
+    })
+  );
+});
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+  focusManager.setFocused(undefined);
+});
+
+function open() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TransferLeadershipModal membership={membership} onClose={() => undefined} />
+    </QueryClientProvider>
+  );
+  return queryClient;
+}
+
+const select = () => screen.queryByRole('combobox', { name: 'New president' });
+const more = () => screen.queryByRole('button', { name: 'Show more members' });
+const confirm = () => screen.getByRole('button', { name: 'Confirm Transfer' });
+const didNotLoad = () => screen.queryByText(/More members didn't load\./);
+const shownIds = () =>
+  within(select()!)
+    .getAllByRole('option')
+    .slice(1)
+    .map((option) => Number(/^Rider (\d+) /.exec(option.textContent!)![1]));
+const shows = (...ids: number[]) =>
+  waitFor(() => {
+    expect(select()).toBeInTheDocument();
+    expect(shownIds()).toEqual(ids);
+  });
+const readAgain = (queryClient: QueryClient) =>
+  act(() => queryClient.invalidateQueries({ queryKey: ['clubs', 5] }));
+
+async function pressByKeyboard(control: HTMLElement | null) {
+  act(() => control!.focus());
+  await userEvent.setup().keyboard('{Enter}');
+}
+
+describe('TransferLeadershipModal: a page of members at a time', () => {
+  it('reads on to every member, and hands over to one of the last page', async () => {
+    const user = userEvent.setup();
+    open();
+    await shows(2, 3);
+    await user.click(more()!);
+    await shows(2, 3, 4, 5, 6);
+    await user.click(more()!);
+    await shows(2, 3, 4, 5, 6, 7, 8);
+    expect(more()).toBeNull();
+    expect(asked).toEqual([null, '3', '6']);
+
+    await user.selectOptions(select()!, 'p-8');
+    await user.click(confirm());
+    expect(await screen.findByText('Leadership transferred successfully.')).toBeInTheDocument();
+    expect(handedTo).toEqual(['p-8']);
+  });
+
+  it('offers no more members in a club that fits one page', async () => {
+    stored = [1, 2, 3];
+    open();
+    await shows(2, 3);
+    expect(more()).toBeNull();
+    expect(didNotLoad()).toBeNull();
+  });
+
+  it('keeps the choice while more members load, and after', async () => {
+    const user = userEvent.setup();
+    open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    await user.click(more()!);
+    expect(select()).toHaveValue('p-3');
+    await shows(2, 3, 4, 5, 6);
+    expect(select()).toHaveValue('p-3');
+    expect(confirm()).toBeEnabled();
+  });
+
+  it('keeps the keyboard on the button while there is more, then on the list', async () => {
+    open();
+    await shows(2, 3);
+    await pressByKeyboard(more());
+    await shows(2, 3, 4, 5, 6);
+    expect(more()).toHaveFocus();
+    await pressByKeyboard(more());
+    await shows(2, 3, 4, 5, 6, 7, 8);
+    await waitFor(() => expect(select()).toHaveFocus());
+  });
+});
+
+describe('TransferLeadershipModal: when members do not load', () => {
+  it('says that it is loading, not that there is nobody else', async () => {
+    instead = async () => {
+      await delay('infinite');
+      return undefined;
+    };
+    open();
+    expect(screen.getByRole('status', { name: 'Loading members' })).toBeInTheDocument();
+    expect(screen.queryByText(nobodyElse)).toBeNull();
+    expect(select()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
+  it('says so when the first page fails, and tries again', async () => {
+    instead = broken;
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Something went wrong on our end/);
+    expect(screen.queryByText(nobodyElse)).toBeNull();
+    instead = () => undefined;
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try Again' }));
+    await shows(2, 3);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says there is nobody else only when that is so', async () => {
+    stored = [1];
+    open();
+    expect(await screen.findByText(nobodyElse)).toBeInTheDocument();
+    expect(more()).toBeNull();
+  });
+
+  it('keeps the members and the choice when the next page fails, and tries it again', async () => {
+    const user = userEvent.setup();
+    instead = nextPageBroken;
+    open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-2');
+    await user.click(more()!);
+    await waitFor(() => expect(didNotLoad()).toBeInTheDocument());
+    await shows(2, 3);
+    expect(select()).toHaveValue('p-2');
+
+    instead = () => undefined;
+    await user.click(more()!);
+    await shows(2, 3, 4, 5, 6);
+    expect(didNotLoad()).toBeNull();
+    expect(select()).toHaveValue('p-2');
+  });
+
+  it('keeps them through a read again after a failed page, whether it works or not', async () => {
+    const user = userEvent.setup();
+    instead = nextPageBroken;
+    const queryClient = open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-2');
+    await user.click(more()!);
+    await waitFor(() => expect(didNotLoad()).toBeInTheDocument());
+
+    for (const again of [broken, nextPageBroken]) {
+      instead = again;
+      const before = asked.length;
+      await readAgain(queryClient);
+      expect(asked.length).toBeGreaterThan(before);
+      await shows(2, 3);
+      expect(select()).toHaveValue('p-2');
+      expect(more()).toBeInTheDocument();
+      // That read was not the one for more members.
+      expect(didNotLoad()).toBeNull();
+    }
+  });
+
+  it('tells of no failure while more members are still loading', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    instead = broken;
+    await readAgain(queryClient);
+    instead = async () => {
+      await delay('infinite');
+      return undefined;
+    };
+    await userEvent.setup().click(more()!);
+    await waitFor(() => expect(more()).toHaveAttribute('aria-busy', 'true'));
+    expect(didNotLoad()).toBeNull();
+  });
+});
+
+describe('TransferLeadershipModal: offline', () => {
+  const goOffline = () => {
+    instead = () => HttpResponse.error();
+    act(() => onlineManager.setOnline(false));
+  };
+  const comeBack = () => {
+    instead = () => undefined;
+    act(() => onlineManager.setOnline(true));
+  };
+
+  it('says what happened at the button, and reads the members again when it is back', async () => {
+    const user = userEvent.setup();
+    open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    goOffline();
+    await user.click(more()!);
+    await waitFor(() => expect(didNotLoad()).toHaveTextContent(/Check your connection/));
+    expect(select()).toHaveValue('p-3');
+
+    const before = asked.length;
+    comeBack();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+    await shows(2, 3);
+    expect(select()).toHaveValue('p-3');
+  });
+
+  it('says what happened when it opens offline', async () => {
+    goOffline();
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  });
+});

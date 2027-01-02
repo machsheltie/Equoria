@@ -81,6 +81,7 @@ const dated = id => [day, id];
 const lists = [
   ['clubs', () => '/clubs', dated],
   ['my clubs', () => '/clubs/mine', dated],
+  ['a club’s members', () => `/clubs/${club.id}`, dated],
   ['a club’s elections', () => `/clubs/${club.id}/elections`, dated],
   ['a club’s vote results', () => `/clubs/${club.id}/vote-results`, dated],
   ['forum threads', () => '/forum/threads', id => [false, day, id]],
