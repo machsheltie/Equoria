@@ -25,8 +25,8 @@
 -- horses) rolls as seal brown: it is counted inside Bay 11 and carries all seven Seal Brown
 -- shades at 0.143, so the bay shades roll at 88% of the bead's shares. The only modifier on the
 -- seal brown base is cream (Seal Buckskin, counted with the buckskin family); tobiano, sabino and
--- gray keep their own categories, and no roan, dun, silver, champagne or leopard allele is allowed,
--- so there is no Seal Brown Roan or Seal Dun. W20, which only adds white to the
+-- gray keep their own categories, and no roan, dun, silver or leopard allele is allowed,
+-- so there is no Seal Brown Roan or Seal Dun (Champagne and Pearl: see the last paragraph). W20, which only adds white to the
 -- markings, is on 1 in 200 founders (0.005, one copy; Equoria-0nmvf, Q-DESK-969 A). No other dominant white is used.
 -- Splash White 1 (Equoria-bbxnj, Q-DESK-969 A): 3 of 82 tested Gypsy Cobs carry it (PMC9498372), so SW1/n is on 1 in 200
 -- founders (0.005), one copy only; the Gypsy Horse Association accepts every pattern. The coat keeps its own color name.
@@ -48,6 +48,12 @@
 -- a new horse can have two Creams, two splash genes or two copies of W20 too.
 -- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
 -- before. This replaces any line above that says otherwise.
+-- Pearl and Champagne (Equoria-m17cc, Q-DESK-969 A): a lab study found Pearl in Gypsy Cobs and Gypsy Vanners and Champagne in
+-- Gypsy Cobs (Avila 2022, PMC9498372, section 3.2); a Gypsy Vanner of the breed society is tested with one Pearl (Creamy Pearl
+-- of LexLin, GV03285P). The Gypsy Cob can be any color (traditionalcobregistry.com), so study and registry agree and
+-- Q-DESK-1014 C does not apply. Each gene is as rare as the ruling allows, in one copy or two (chat-1230-no-foal-only-colors).
+-- One Pearl without Cream does not show. The 41 new coats have shade tables. The coats without the two genes are that much
+-- rarer. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Gypsy horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -56,7 +62,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
-    "Ch_Champagne": ["n/n"],
+    "Ch_Champagne": ["n/n", "Ch/n", "Ch/Ch"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
@@ -68,7 +74,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
     "MFSD12_Mushroom": ["N/N"],
-    "Prl_Pearl": ["n/n"],
+    "Prl_Pearl": ["n/n", "n/prl", "prl/prl"],
     "BR1_Brindle1": ["n/n"],
     "Sdp_Snowdrop": ["n/n", "sdp/n", "sdp/sdp"]
   },
@@ -79,7 +85,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Cr_Cream": {"n/n": 0.756, "n/Cr": 0.227, "Cr/Cr": 0.017},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
-    "Ch_Champagne": {"n/n": 1.0},
+    "Ch_Champagne": {"n/n": 0.995, "Ch/n": 0.004, "Ch/Ch": 0.001},
     "G_Gray": {"g/g": 0.9333, "G/g": 0.0667},
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.004, "W20/W20": 0.001},
@@ -91,7 +97,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},
-    "Prl_Pearl": {"n/n": 1.0},
+    "Prl_Pearl": {"n/n": 0.995, "n/prl": 0.004, "prl/prl": 0.001},
     "BR1_Brindle1": {"n/n": 1.0},
     "Sdp_Snowdrop": {"n/n": 0.995, "sdp/sdp": 0.005}
   },
@@ -139,7 +145,48 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Snowdrop Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Snowdrop Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Snowdrop Seal Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Snowdrop Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Snowdrop Smoky Black": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne": {"light": 0.3, "standard": 0.7},
+    "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Chestnut Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Bay Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Bay Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Black Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Palomino Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Buckskin Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Buckskin Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Brown Pearl Cream": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Black Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Cremello Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Perlino Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Perlino Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Seal Perlino Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Smoky Cream Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Pearl Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Cream Pearl Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Pearl Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Pearl Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Chestnut Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Bay Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Wild Bay Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Seal Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Snowdrop Black Pearl": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1.0,
