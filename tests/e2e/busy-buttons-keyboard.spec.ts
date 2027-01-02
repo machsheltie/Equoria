@@ -1,6 +1,6 @@
 /**
- * Settings, the stable name, the inventory, friends, Unblock and Report keep the
- * keyboard's place (Equoria-r4j5y).
+ * Settings, the stable name and the inventory keep the keyboard's place
+ * (Equoria-r4j5y).
  *
  * A real browser takes the focus off a button that is disabled or taken away, and
  * a page test does not. So this presses with the keyboard only, in a real browser.
@@ -8,79 +8,9 @@
  * The server and its answers are real. The spec only keeps a request waiting, or
  * loses it or its answer on the way.
  */
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
-
-const test = base.extend<{
-  player: SeededPlayerSession;
-  otherPlayer: SeededPlayerSession;
-  thirdPlayer: SeededPlayerSession;
-}>({
-  player: async ({ browser }, use) => {
-    const player = await createSeededPlayerSession(browser);
-    await use(player);
-    await player.context.close();
-  },
-  // A fixture, so its context is closed when the test fails too.
-  otherPlayer: async ({ browser }, use) => {
-    const player = await createSeededPlayerSession(browser);
-    await use(player);
-    await player.context.close();
-  },
-  thirdPlayer: async ({ browser }, use) => {
-    const player = await createSeededPlayerSession(browser);
-    await use(player);
-    await player.context.close();
-  },
-  storageState: async ({ player }, use) => use(player.storageStatePath),
-});
-
-/** The way to one address: open, holding its requests back, or losing them. */
-async function lineTo(page: Page, path: string | RegExp, method: string) {
-  let released: Promise<void> | undefined;
-  const line = {
-    /** Requests sent to the address so far. */
-    sent: 0,
-    lost: false,
-    /** The server gets the request and keeps it; only the answer is lost. */
-    answerLost: false,
-    release: () => {},
-    hold: () => {
-      released = new Promise<void>((resolve) => (line.release = resolve));
-    },
-  };
-  await page.route(
-    (url) => (typeof path === 'string' ? url.pathname === path : path.test(url.pathname)),
-    async (route) => {
-      if (route.request().method() !== method) return route.fallback();
-      line.sent += 1;
-      await released;
-      if (line.lost) return route.abort();
-      if (line.answerLost) {
-        await route.fetch();
-        return route.abort();
-      }
-      return route.continue();
-    }
-  );
-  return line;
-}
-
-/** Press the button by keyboard, then try to press it again while it is busy. */
-async function pressAndInsist(page: Page, button: Locator) {
-  await button.focus();
-  await page.keyboard.press('Enter');
-  await expect(button).toHaveAttribute('aria-busy', 'true');
-  await expect.soft(button, 'focus while busy').toBeFocused();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Space');
-  await button.dispatchEvent('click');
-}
-
-async function pressByKeyboard(page: Page, control: Locator) {
-  await control.focus();
-  await page.keyboard.press('Enter');
-}
+import { expect, type Page } from '@playwright/test';
+import { drawn, lineTo, pressAndInsist, pressByKeyboard, test } from './fixtures/keyboardPlayers';
+import type { SeededPlayerSession } from './fixtures/seededPlayer';
 
 /**
  * The save is over and left nothing to save. Not `toBeDisabled`, which the busy
@@ -88,13 +18,6 @@ async function pressByKeyboard(page: Page, control: Locator) {
  */
 async function savedAll(save: Locator) {
   await expect(save).toHaveJSProperty('disabled', true);
-}
-
-/** The page has drawn twice, so whatever was to move the focus has done it. */
-async function drawn(page: Page) {
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  );
 }
 
 test('Save Changes keeps the keyboard through a refusal and a save', async ({
@@ -475,166 +398,4 @@ test('a player who has gone elsewhere during "Try Again" stays there', async ({ 
   await expect(feed).toContainText('Stat-roll');
   await drawn(page);
   await expect(first, 'focus after a click on blank page').not.toBeFocused();
-});
-
-/** The other player's profile, and the way to one thing done about the friendship. */
-async function profileOf(page: Page, otherPlayer: SeededPlayerSession, action: string) {
-  const path = `/api/v1/friends/${encodeURIComponent(otherPlayer.username)}/${action}`;
-  const line = await lineTo(page, path, 'POST');
-  await page.goto(`/players/${encodeURIComponent(otherPlayer.username)}`, {
-    waitUntil: 'domcontentloaded',
-  });
-  const friendship = page.getByRole('group', { name: /^You and / });
-  const ask = friendship.getByRole('button', { name: 'Ask to be friends' });
-  const withdraw = friendship.getByRole('button', { name: /^Withdraw your request/ });
-  return { line, friendship, ask, withdraw };
-}
-
-test('a friend button keeps the keyboard through a failure and an answer', async ({
-  page,
-  otherPlayer,
-}) => {
-  const { line, friendship, ask, withdraw } = await profileOf(page, otherPlayer, 'ask');
-
-  line.lost = true;
-  line.hold();
-  await pressAndInsist(page, ask);
-  line.release();
-  await expect(friendship.getByRole('alert')).toBeVisible();
-  await expect(ask, 'focus after the failure').toBeFocused();
-  expect(line.sent).toBe(1);
-
-  line.lost = false;
-  line.hold();
-  await pressAndInsist(page, ask);
-  line.release();
-  await expect(withdraw, 'focus after the answer').toBeFocused();
-  expect(line.sent).toBe(2);
-});
-
-test('a player who has gone to blank page while asking stays there', async ({
-  page,
-  otherPlayer,
-}) => {
-  const { line, friendship, ask, withdraw } = await profileOf(page, otherPlayer, 'ask');
-  line.hold();
-  await pressByKeyboard(page, ask);
-  await expect(ask).toHaveAttribute('aria-busy', 'true');
-  await page.getByRole('heading', { level: 1 }).click();
-  line.release();
-  await expect(withdraw).toBeEnabled();
-  await drawn(page);
-  await expect(withdraw).not.toBeFocused();
-  await expect(friendship).not.toBeFocused();
-});
-
-/** Blocks a player the way the game does. */
-async function block(player: SeededPlayerSession, other: SeededPlayerSession) {
-  const done = await player.request.put(`/api/v1/player-blocks/${other.userId}`, {
-    data: { kind: 'block' },
-    headers: { 'X-CSRF-Token': player.csrfToken },
-  });
-  expect(done.status(), await done.text()).toBe(200);
-}
-
-test('Unblock keeps the keyboard, then hands it to the next player and the heading', async ({
-  page,
-  player,
-  otherPlayer,
-  thirdPlayer,
-}) => {
-  await block(player, otherPlayer);
-  await block(player, thirdPlayer);
-  const line = await lineTo(page, /^\/api\/v1\/player-blocks\/[^/]+$/, 'DELETE');
-  await page.goto('/settings?section=blocked', { waitUntil: 'domcontentloaded' });
-  const section = page.getByTestId('settings-blocked');
-  const undo = section.getByRole('button', { name: /^Unblock / });
-  await expect(undo).toHaveCount(2);
-  const names = await undo.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!));
-  const first = section.getByRole('button', { name: names[0] });
-  const second = section.getByRole('button', { name: names[1] });
-
-  line.lost = true;
-  line.hold();
-  await pressAndInsist(page, first);
-  await expect(second).toBeDisabled();
-  line.release();
-  await expect(section.getByRole('alert')).toBeVisible();
-  await expect(first, 'focus after the failure').toBeFocused();
-  expect(line.sent).toBe(1);
-
-  line.lost = false;
-  line.hold();
-  await pressAndInsist(page, first);
-  line.release();
-  await expect(first).toHaveCount(0);
-  await expect(second, 'focus on the next player').toBeFocused();
-  // Enter held down: the repeats unblock nobody else.
-  await page.keyboard.down('Enter');
-  await expect(second).toHaveCount(0);
-  await page.keyboard.up('Enter');
-  await expect(
-    section.getByRole('heading', { name: 'Muted and Blocked Players' }),
-    'focus when nobody is left'
-  ).toBeFocused();
-  expect(line.sent).toBe(3);
-});
-
-test('Enter held down on Unblock takes off one player', async ({
-  page,
-  player,
-  otherPlayer,
-  thirdPlayer,
-}) => {
-  await block(player, otherPlayer);
-  await block(player, thirdPlayer);
-  const line = await lineTo(page, /^\/api\/v1\/player-blocks\/[^/]+$/, 'DELETE');
-  await page.goto('/settings?section=blocked', { waitUntil: 'domcontentloaded' });
-  const undo = page.getByTestId('settings-blocked').getByRole('button', { name: /^Unblock / });
-  await expect(undo).toHaveCount(2);
-  await undo.first().focus();
-  await page.keyboard.down('Enter');
-  await expect(undo).toHaveCount(1);
-  await expect(undo).toBeFocused();
-  // A second keydown of a key still down is a repeat.
-  await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  await drawn(page);
-  await expect(undo).toBeEnabled();
-  expect(line.sent).toBe(1);
-});
-
-test('a report keeps the keyboard through a failure and a send', async ({
-  page,
-  player,
-  otherPlayer,
-}) => {
-  const written = await otherPlayer.request.post('/api/v1/messages', {
-    data: { recipientId: player.userId, subject: 'Hay', content: 'The hay is in.' },
-    headers: { 'X-CSRF-Token': otherPlayer.csrfToken },
-  });
-  expect(written.status(), await written.text()).toBe(201);
-  const line = await lineTo(page, /^\/api\/v1\/messages\/\d+\/report$/, 'POST');
-  await page.goto('/messages', { waitUntil: 'domcontentloaded' });
-  await page.getByText('Hay', { exact: true }).click();
-  await pressByKeyboard(page, page.getByRole('button', { name: 'Report', exact: true }));
-  const reason = page.getByRole('radio').first();
-  await reason.check();
-  const send = page.getByRole('button', { name: 'Send report' });
-
-  line.lost = true;
-  line.hold();
-  await pressAndInsist(page, send);
-  line.release();
-  await expect(page.locator('.forum-report-form').getByRole('alert')).toBeVisible();
-  await expect(send, 'focus after the failure').toBeFocused();
-  expect(line.sent).toBe(1);
-
-  line.lost = false;
-  line.hold();
-  await pressAndInsist(page, send);
-  line.release();
-  await expect(send).toHaveCount(0);
-  await expect(page.locator('.forum-report-done'), 'focus after the send').toBeFocused();
-  expect(line.sent).toBe(2);
 });
