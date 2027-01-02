@@ -70,6 +70,11 @@
  * other seeds): carriers 0.5, 300,000, 0.052, 4.0; 0.0067 and 0.0233 (1.8). Plain Mushroom 0.366, 300,000, 0.0445, 4.0;
  * 0.0033 and 0.0180 (1.6). All eleven Mushroom shade tables: 10,000 evenly spaced rolls each, exact. The moved family
  * shares were re-measured on the same six seeds and none failed: worst 3.1 deviations (Standard Bay, on this seed).
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old
+ * contract: one copy only of splash and W20 in a new pony. New contract: a fifth of the carriers of each have two copies, 0.1
+ * percent of all ponies; no more ponies carry either, and no coat share moves. This replaces any line above that says
+ * otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -150,7 +155,7 @@ const rollBreed = (profile, seed, rolls) => {
   const categories = new Map(); // the exclusive overlay categories
   const sealOverlay = { roan: 0, dun: 0 };
   const unexpected = new Set();
-  const flags = { tobiano: 0, frame: 0, sabino: 0, splash: 0, w20: 0, mushroom: 0, other: 0 };
+  const flags = { tobiano: 0, frame: 0, sabino: 0, splash: 0, w20: 0, twoSplash: 0, twoW20: 0, mushroom: 0, other: 0 };
   let offList = 0;
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let i = 0; i < rolls; i++) {
@@ -170,7 +175,9 @@ const rollBreed = (profile, seed, rolls) => {
     flags.frame += phenotype.hasFrameOvero ? 1 : 0;
     flags.sabino += phenotype.hasSabino ? 1 : 0;
     flags.splash += phenotype.hasSplash ? 1 : 0;
-    flags.w20 += genotype.W_DominantWhite === 'W20/w' ? 1 : 0;
+    flags.w20 += genotype.W_DominantWhite !== 'w/w' ? 1 : 0;
+    flags.twoSplash += genotype.SW_SplashWhite === 'SW1/SW1' ? 1 : 0;
+    flags.twoW20 += genotype.W_DominantWhite === 'W20/W20' ? 1 : 0;
     flags.mushroom += genotype.MFSD12_Mushroom === 'M/N' ? 1 : 0;
     if (phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
       flags.other++;
@@ -235,6 +242,13 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
   it('rolls frame, sabino, splash and W20 on about 1 pony in 200 each', () => {
     for (const gene of ['frame', 'sabino', 'splash', 'w20']) {
       expect([gene, Math.abs((shade.flags[gene] / shadeRolls) * 100 - 0.5) < 0.054]).toEqual([gene, true]);
+    }
+  });
+
+  it('rolls two splash genes and two W20 copies on 1 pony in 1,000 each', () => {
+    for (const gene of ['twoSplash', 'twoW20']) {
+      // 4.2 sampling deviations of 0.1 percent in this stream.
+      expect([gene, Math.abs((shade.flags[gene] / shadeRolls) * 100 - 0.1) < 0.0243]).toEqual([gene, true]);
     }
   });
 
@@ -436,11 +450,11 @@ describe('Shetland pony coat colors (Equoria-7r8mj)', () => {
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
     expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
     // Q-DESK-1089 B: one copy only at the start.
     expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N', 'M/N']);
     expect(profile.alleleWeights.MFSD12_Mushroom).toEqual({ 'N/N': 0.995, 'M/N': 0.005 });

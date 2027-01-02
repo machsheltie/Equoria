@@ -50,6 +50,13 @@ const {
 // The weight map and allowed pairs the migration writes, as they were before it (old contract).
 const oldWeights = { W_DominantWhite: { 'w/w': 1 } };
 const oldAllowed = { W_DominantWhite: ['w/w'] };
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+const written = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, W_DominantWhite: ['w/w', 'W20/w'] },
+  alleleWeights: { ...profile.alleleWeights, W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+};
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
@@ -86,12 +93,14 @@ describe('Mustang W20 in the real database (Equoria-u3dwe)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores W20 as a one-copy founder roll of 0.005 and leaves Champagne, Pearl and the rest of the profile alone', () => {
+  it('stores W20 on 0.005 of founders and Pearl on 0.01, some with two copies, and leaves Champagne and the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
-    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
+    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
     expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.99, 'Ch/n': 0.01 });
-    expect(alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.01 });
+    expect(alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.009, 'prl/prl': 0.001 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.4, 'E/E': 0.3 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.92, 'G/g': 0.08 });
     expect(allowedAlleles.A_Agouti).toEqual([
@@ -110,7 +119,7 @@ describe('Mustang W20 in the real database (Equoria-u3dwe)', () => {
     expect(markingBias.face.none).toBe(0.35);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its own time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -119,7 +128,7 @@ describe('Mustang W20 in the real database (Equoria-u3dwe)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: written },
           {
             name: 'Spanish Mustang',
             breedGeneticProfile: {
