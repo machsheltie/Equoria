@@ -343,13 +343,14 @@ export async function genesNotOfThisBreed(way, breed, before, lists) {
 const removeHorse = id => prisma.horse.delete({ where: { id } });
 
 /**
- * The three ways in, with a buyer and a player who still has the starter step to do. `label` keeps the players of one test
+ * The three ways in, with buyers and a player who still has the starter step to do. `label` keeps the players of one test
  * apart from another's. Call `setUp` with any breed before the tests, and `cleanUp` after them.
  */
 export function waysIn(label) {
   const tag = randomBytes(6).toString('hex');
   const cleanup = createCleanupTracker();
   const userIds = [];
+  const traderBuyers = new Map();
   let buyer;
   let starterOwner;
   let starterId;
@@ -384,6 +385,14 @@ export function waysIn(label) {
     return user;
   }
 
+  /** Each breed has a buyer of its own at the Horse Trader: one player may not buy for every breed within one minute. */
+  async function traderBuyer(breed) {
+    if (!traderBuyers.has(breed.id)) {
+      traderBuyers.set(breed.id, await newUser(`buyer${breed.id}`, {}));
+    }
+    return traderBuyers.get(breed.id);
+  }
+
   /** `prepare` does everything that is not the request; `clear` puts the player back, so every request draws alike. */
   const ways = {
     'the creation service': {
@@ -399,7 +408,7 @@ export function waysIn(label) {
     },
     'the Horse Trader': {
       prepare: async breed => {
-        const post = await signedIn(buyer);
+        const post = await signedIn(await traderBuyer(breed));
         return async () => {
           const res = await post('/api/v1/marketplace/store/buy', {
             breedId: breed.id,
