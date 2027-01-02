@@ -23,7 +23,7 @@ import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
 import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@/lib/signOut';
 import type { SignOutResult } from '@/lib/signOut';
-import { dropProfileReads, keepProgress } from '@/lib/utils/profileCache';
+import { commitProfile, dropProfileReads, keepProgress } from '@/lib/utils/profileCache';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -325,15 +325,22 @@ export function useUpdateProfile() {
     // Offline it fails at once, and is not sent later by itself (Equoria-erliz).
     networkMode: 'always',
     mutationFn: (updates) => saveInTime((signal) => authApi.updateProfile(updates, signal)),
-    onError: (error) => {
+    onError: async (error) => {
       // With no answer the server may still have kept it: what was read before is no
-      // longer sure, and is read again at the next chance.
+      // longer sure, and is read again at the next chance. A read under way may be from
+      // before the save (Equoria-b2nbt): it is dropped and asked again at once.
       if (!isAnswerLost(error)) return;
-      for (const queryKey of [['profile'], ['users', 'publicProfile']]) {
-        void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
-      }
+      const dropped = await dropProfileReads(queryClient);
+      void queryClient.invalidateQueries({
+        queryKey: ['profile'],
+        refetchType: dropped ? 'active' : 'none',
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['users', 'publicProfile'],
+        refetchType: 'none',
+      });
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       // The PUT response only carries id/username/email/bio/notifications/display
       // (backend profileController.mjs updateProfile), not money/role/level/
       // onboarding/preferences. Replacing the cache wholesale with that partial
@@ -342,10 +349,12 @@ export function useUpdateProfile() {
       // existing cached user instead, so fields the endpoint doesn't return
       // survive untouched.
       // Saved by a player who is gone since (Equoria-qzsgh): nothing to merge into.
-      queryClient.setQueryData<{ user: User } | undefined>(['profile'], (old) =>
-        old?.user && old.user.id === data.user.id
-          ? { ...old, user: { ...old.user, ...data.user } }
-          : old
+      // A read asked for before the save must not put the old text back (Equoria-b2nbt):
+      // `commitProfile` drops it and asks again.
+      await commitProfile(
+        queryClient,
+        data.user,
+        () => queryClient.getQueryData<{ user?: User }>(['profile'])?.user?.id === data.user.id
       );
       // Her public page shows the stable name too.
       queryClient.invalidateQueries({ queryKey: ['users', 'publicProfile'] });

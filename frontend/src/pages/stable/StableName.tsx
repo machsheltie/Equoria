@@ -19,6 +19,7 @@ import { stableNameCount } from '@/lib/utils/textLength';
 import { stableNameSchema } from '@/lib/validation-schemas';
 
 const savingWords = 'Saving…';
+const savedWords = (name: string) => `Saved. Your stable is named ${name}.`;
 
 /** Long names step down in size instead of being cut. */
 function nameLength(name: string) {
@@ -101,7 +102,7 @@ function StableNameForm({ current, onDone, onSaid }: StableNameFormProps) {
       { stableName: name },
       {
         onSuccess: ({ user }) => {
-          onSaid(`Saved. Your stable is named ${user.stableName ?? name}.`);
+          onSaid(savedWords((user.stableName ?? name).trim()));
           onDone();
         },
         onError: () => {
@@ -162,6 +163,8 @@ export function StableName({ stableName }: { stableName?: string | null }) {
   const wasEditing = useRef(false);
   const ownName = stableName?.trim() ?? '';
   const name = ownName || 'My Stable';
+  // "Saved" goes once the stable has another name, changed elsewhere.
+  const words = said === savingWords || said === savedWords(ownName) ? said : '';
 
   // Leaving the field puts the focus back on what opened it.
   useEffect(() => {
@@ -208,10 +211,10 @@ export function StableName({ stableName }: { stableName?: string | null }) {
       )}
       {/* Seen only while saving; "Saved" is for a screen reader, as the plate shows it. */}
       <p
-        className={said === savingWords ? 'stable-plate__saving' : 'stable-plate__spoken'}
+        className={words === savingWords ? 'stable-plate__saving' : 'stable-plate__spoken'}
         role="status"
       >
-        {said}
+        {words}
       </p>
     </div>
   );

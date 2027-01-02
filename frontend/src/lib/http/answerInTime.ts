@@ -56,14 +56,18 @@ export async function answerInTime<T>(ask: (signal: AbortSignal) => Promise<T>):
 }
 
 /**
- * `answerInTime` for a save. One pressed with no connection never left, so its failure is
- * sure (`notDone`) and it is not called "may have been saved" (Equoria-b2nbt).
+ * `answerInTime` for a save. One pressed with no connection that then fails to reach anything
+ * never left, so its failure is sure (`notDone`) and it is not called "may have been saved"
+ * (Equoria-b2nbt). A gateway's answer or a long silence says the request went out, whatever
+ * the browser said about the connection.
  */
 export async function saveInTime<T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const isOffline = !navigator.onLine || !onlineManager.isOnline();
   try {
     return await answerInTime(ask);
   } catch (error) {
-    throw isOffline ? ({ ...(error as ApiError), notDone: true } as ApiError) : error;
+    const { statusCode, waitedInVain } = error as ApiError;
+    const neverLeft = isOffline && statusCode === 0 && !waitedInVain;
+    throw neverLeft ? ({ ...(error as ApiError), notDone: true } as ApiError) : error;
   }
 }

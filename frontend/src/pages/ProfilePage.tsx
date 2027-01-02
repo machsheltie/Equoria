@@ -32,6 +32,7 @@
  */
 
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { User, FileText, Save, X, Home } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import { AvatarEntryLink } from '@/components/avatar/AvatarEntryLink';
@@ -88,6 +89,7 @@ const ProfilePage: React.FC = () => {
     error: saveError,
     reset: resetSave,
   } = useUpdateProfile();
+  const queryClient = useQueryClient();
   const userId = profileData?.user?.id ?? 0;
   const {
     data: activityItems = [],
@@ -127,10 +129,13 @@ const ProfilePage: React.FC = () => {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const setField = (name: keyof ProfileFormData, value: string) => {
+    // While a save is on its way, or after one that got no answer, the server may hold
+    // another text than the one read last: then what she types is hers, whatever it says.
+    const isUnsure = isPending || queryClient.getQueryState(['profile'])?.isInvalidated;
     setTyped((prev) => {
       const fields = { ...(prev.playerId === playerId ? prev.fields : {}), [name]: value };
       // A box put back as it was is unchanged again.
-      if (value === stored[name]) delete fields[name];
+      if (value === stored[name] && !isUnsure) delete fields[name];
       return { playerId, fields };
     });
     if (validationErrors[name]) {
