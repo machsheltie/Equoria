@@ -9,8 +9,9 @@
  * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
  * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  *
- * Grey goes down (Equoria-dklvd.5; owner rulings Q-DESK-681 A and 682 B), in two steps. The first is the migration
- * 20270103130000_ardennais_grey_step_one.
+ * Grey goes down (Equoria-dklvd.5; owner rulings Q-DESK-681 A and 682 B, which authorize changing this test), in two
+ * steps: the migrations 20270103130000_ardennais_grey_step_one and 20270103220200_ardennais_grey_step_two. Old contract:
+ * the row and the seed file hold the first step. New contract: they hold the second and last step.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,8 +49,8 @@ describe('Ardennais in the real database (Equoria-xcqmw)', () => {
     expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.998, 'n/Cr': 0.0016, 'Cr/Cr': 0.0004 });
   });
 
-  it('stores the first step down of grey, in the row and in the seed file', () => {
-    const grey = { 'g/g': 0.98, 'G/g': 0.017, 'G/G': 0.003 };
+  it('stores the second and last step down of grey, in the row and in the seed file', () => {
+    const grey = { 'g/g': 0.995, 'G/g': 0.004, 'G/G': 0.001 };
     expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual(grey);
     expect(seed.profile.alleleWeights.G_Gray).toEqual(grey);
   });

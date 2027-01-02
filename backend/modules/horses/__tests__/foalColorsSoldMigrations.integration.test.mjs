@@ -224,6 +224,16 @@ const ardennaisGreyStepOne = {
     }),
   },
 };
+// Round 2, the second and last step.
+const ardennaisGreyStepTwo = {
+  Ardennais: {
+    G_Gray: gene(greyPairs, ardennaisGreyStepOne.Ardennais.G_Gray.after.weights, greyPairs, {
+      'g/g': 0.995,
+      'G/g': 0.004,
+      'G/G': 0.001,
+    }),
+  },
+};
 // Equoria-4819t (Q-DESK-969 A, chat-1230-no-foal-only-colors): a new gene, sold in one copy and in two from the start.
 const splashInThreeBreeds = Object.fromEntries(
   ['Adaev', 'Kazakh Horse', 'Kustanai'].map(breed => [
@@ -494,7 +504,22 @@ const landings = [
   ['20270103195200_rare_chestnut_and_black', 8, rareChestnutAndBlack, {}, rareChestnutAndBlackMeans],
   ['20270103195300_always_dun', 2, alwaysDunBreeds],
   ['20270103220100_gypsy_pearl_and_champagne', 1, gypsyPearlAndChampagne, gypsyPearlAndChampagneShades],
+  ['20270103220200_ardennais_grey_step_two', 1, ardennaisGreyStepTwo],
 ];
+
+/** What the seed files hold today: each gene of `changes` as the last landing that names it leaves it. */
+const lastNamed = changes =>
+  Object.fromEntries(
+    Object.entries(changes).map(([breedName, genes]) => [
+      breedName,
+      Object.fromEntries(
+        Object.keys(genes).map(locus => [
+          locus,
+          landings.findLast(([, , later]) => later[breedName]?.[locus])[2][breedName][locus],
+        ]),
+      ),
+    ]),
+  );
 
 /** Where a profile holds each typed value of a gene. A value that is null is not in the profile. */
 const sections = { allowed: 'allowedAlleles', weights: 'alleleWeights', banned: 'disallowedCombinations' };
@@ -593,7 +618,9 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = 
     const inDatabase = new Map(rows.map(row => [row.name, row.breedGeneticProfile]));
     for (const breedName of breedNames) {
       const { profile } = readBreed(breedName);
-      expect([breedName, profile]).toEqual([breedName, after(breedName)]);
+      // A later landing can change a gene again, so only here each gene comes from the last landing that names it.
+      const today = profileWith(lastNamed(changes), shades, means, breedName, 'after');
+      expect([breedName, profile]).toEqual([breedName, today]);
       expect([breedName, inDatabase.get(breedName)]).toEqual([breedName, profile]);
     }
   });
