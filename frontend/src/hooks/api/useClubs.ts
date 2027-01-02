@@ -4,7 +4,7 @@
  * React Query hooks for the clubs and elections system.
  *   - useClubs()          → { data: { clubs: Club[] }, isLoading, error }
  *   - useMyClubs()        → { data: { memberships: ClubMembership[] }, isLoading }
- *   - useClub(id)         → { data: { club: Club }, isLoading }
+ *   - useClub(id)         → { data: { club: Club & members }, isLoading }
  *   - useJoinClub()       → mutation(clubId)
  *   - useLeaveClub()      → mutation(clubId)
  *   - useCreateClubParade() → mutation(payload) (club president opens a Parade)
@@ -17,6 +17,7 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { clubsApi, ClubType } from '@/lib/api-client';
 import type { ClubPageInfo, ClubParadeInput } from '@/lib/api/clubs';
+import type { ApiError } from '@/lib/http/types';
 
 /**
  * The club lists come 100 at a time. Each list hook reads the server's cursor
@@ -58,12 +59,35 @@ export function useMyClubs() {
   });
 }
 
+/** One club with its members loaded so far, in the order they joined (Equoria-1g867). */
 export function useClub(id: number) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['clubs', id],
-    queryFn: () => clubsApi.getClub(id),
+    queryFn: async ({ pageParam, client, queryKey }) => {
+      try {
+        return await clubsApi.getClub(id, pageParam);
+      } catch (error) {
+        // The club is gone: its members go too, and only a read that succeeds brings them back.
+        if ((error as Partial<ApiError> | null)?.statusCode === 404) {
+          client
+            .getQueryCache()
+            .find({ queryKey })
+            ?.setState({ data: undefined, dataUpdatedAt: 0, status: 'pending' });
+        }
+        throw error;
+      }
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextCursorOf,
+    select: ({ pages }) => ({
+      club: { ...pages[0].club, members: pages.flatMap((p) => p.club.members) },
+      idsByPage: pages.map((p) => p.club.members.map((m) => m.id)),
+    }),
     enabled: !!id,
     staleTime: 2 * 60_000,
+    // Offline, a read says what happened instead of waiting without a word.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 }
 

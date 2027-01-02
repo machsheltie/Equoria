@@ -26,6 +26,8 @@ export interface ClubsMoreProps {
   /** What the next page holds, e.g. "clubs" or "elections". */
   noun: string;
   testId: string;
+  /** Takes the keyboard's place when the button leaves and no entry can (a select's options). */
+  standInRef?: React.RefObject<HTMLElement | null>;
 }
 
 export const ClubsMore: React.FC<ClubsMoreProps> = ({
@@ -38,8 +40,9 @@ export const ClubsMore: React.FC<ClubsMoreProps> = ({
   listRef,
   noun,
   testId,
+  standInRef,
 }) => {
-  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *', idsByPage);
+  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *', idsByPage, standInRef);
   if (!hasMore && !failed) return null;
   return (
     <div className="mt-4 flex flex-col items-center gap-2" data-testid={testId}>

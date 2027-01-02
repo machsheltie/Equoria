@@ -2,8 +2,9 @@
  * TransferLeadershipModal (extracted from ClubsPage — ClubsPage split under Equoria-m0ye2)
  *
  * President-only modal to transfer club leadership to another member. Loads
- * the club's members, excludes the current president, and drives the
- * transfer mutation with success / error states.
+ * the club's members a page at a time (Equoria-1g867), excludes the current
+ * president, and drives the transfer mutation with success / error states.
+ * Members once loaded stay through a failed read, which says so in words.
  *
  * Migrated to GameDialog (canonical dialog base, DECISIONS.md §8) under the
  * Equoria-o5hub community lane — replaces the page-local fixed-inset overlay
@@ -12,7 +13,7 @@
  */
 
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,15 +24,21 @@ import {
   GameDialogDescription,
 } from '@/components/ui/game';
 import { Select } from '@/components/ui/form';
-import { InlineError } from '@/components/ui/state';
+import { InlineError, SectionLoading } from '@/components/ui/state';
 import { useClub, useTransferLeadership } from '@/hooks/api/useClubs';
 import type { ClubMembership } from '@/lib/api-client';
+import { ClubQueryError } from './ClubQueryError';
+import { ClubsMore } from './ClubsMore';
 
 export const TransferLeadershipModal: React.FC<{
   membership: ClubMembership;
   onClose: () => void;
 }> = ({ membership, onClose }) => {
-  const { data: clubData } = useClub(membership.club.id);
+  const clubQuery = useClub(membership.club.id);
+  const { data: clubData } = clubQuery;
+  // The query keeps the last error while it loads again: a failure is told once a read is over.
+  const isIdle = !clubQuery.isFetching;
+  const selectRef = useRef<HTMLSelectElement>(null);
   const transferLeadership = useTransferLeadership();
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -41,9 +48,10 @@ export const TransferLeadershipModal: React.FC<{
   const otherMembers = (clubData?.club?.members ?? []).filter(
     (m) => m.user.id !== membership.club.leader?.id
   );
+  const isChosen = otherMembers.some((m) => m.user.id === selectedMemberId);
 
   const handleTransfer = async () => {
-    if (!selectedMemberId) return;
+    if (!isChosen) return;
     setErrorMsg('');
     try {
       await transferLeadership.mutateAsync({
@@ -91,13 +99,30 @@ export const TransferLeadershipModal: React.FC<{
             <>
               {errorMsg && <InlineError message={errorMsg} className="mb-3" />}
 
-              {otherMembers.length === 0 ? (
-                <p className="text-xs text-role-muted mb-4">
+              {clubData && clubQuery.isRefetchError && isIdle && (
+                <ClubQueryError
+                  className="mb-3"
+                  lead="This list may be out of date."
+                  error={clubQuery.error}
+                  onRetry={() => {
+                    void clubQuery.refetch();
+                    // This button leaves with its words.
+                    selectRef.current?.focus();
+                  }}
+                />
+              )}
+
+              {!clubData && clubQuery.isError ? (
+                <ClubQueryError error={clubQuery.error} onRetry={() => void clubQuery.refetch()} />
+              ) : !clubData ? (
+                <SectionLoading label="Loading members" minHeight="48px" />
+              ) : otherMembers.length === 0 && !clubQuery.hasNextPage ? (
+                <p className="text-xs text-role-muted">
                   No other members to transfer leadership to.
                 </p>
               ) : (
                 <Select
-                  className="mb-4"
+                  ref={selectRef}
                   value={selectedMemberId}
                   onChange={(e) => setSelectedMemberId(e.target.value)}
                   data-testid="transfer-member-select"
@@ -112,14 +137,29 @@ export const TransferLeadershipModal: React.FC<{
                 </Select>
               )}
 
-              <div className="flex gap-3 justify-end">
+              {clubData && (
+                <ClubsMore
+                  hasMore={clubQuery.hasNextPage}
+                  failed={clubQuery.isFetchNextPageError && isIdle}
+                  error={clubQuery.error}
+                  pending={clubQuery.isFetchingNextPage}
+                  onMore={() => clubQuery.fetchNextPage()}
+                  idsByPage={clubData.idsByPage}
+                  listRef={selectRef}
+                  standInRef={selectRef}
+                  noun="members"
+                  testId="transfer-members-more"
+                />
+              )}
+
+              <div className="mt-4 flex gap-3 justify-end">
                 <Button type="button" variant="secondary" size="sm" onClick={onClose}>
                   Cancel
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!selectedMemberId || transferLeadership.isPending}
+                  disabled={!isChosen || transferLeadership.isPending}
                   onClick={handleTransfer}
                   data-testid="transfer-confirm-btn"
                 >
