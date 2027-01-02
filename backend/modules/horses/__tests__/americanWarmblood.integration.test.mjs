@@ -153,6 +153,12 @@ const afterLeopardMigration = () => ({
     PATN1_Pattern1: { 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 },
   },
 });
+// The Pattern 1 migration touches only that locus: Leopard keeps the values of its own time.
+const afterPattern1Migration = () => {
+  const after = afterLeopardMigration();
+  after.alleleWeights.PATN1_Pattern1 = { 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 };
+  return after;
+};
 const profileAfterMigration = () => ({
   ...profile,
   shadeBias: {
@@ -266,7 +272,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
     });
   });
 
-  it('replays the Pattern 1 migration twice from half-of-founders (0.5) to the seed, touching only that locus (Q-DESK-790 A)', async () => {
+  it('replays the Pattern 1 migration twice from half-of-founders (0.5) to its seed weight, touching only that locus (Q-DESK-790 A)', async () => {
     const previous = afterLeopardMigration();
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
@@ -276,7 +282,7 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
         await tx.$executeRawUnsafe(patn1Sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: withEarlierVarnishRoan() },
+          { name: breedName, breedGeneticProfile: afterPattern1Migration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
