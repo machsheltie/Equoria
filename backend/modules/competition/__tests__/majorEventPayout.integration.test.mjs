@@ -427,7 +427,7 @@ describe('a Registry Championship (Equoria-2xni0.6)', () => {
       [8, 55],
       [1, 70],
     ]) {
-      const horse = { breedId, dateOfBirth: birthDateForAge(years), age: years };
+      const horse = { breed: { connect: { id: breedId } }, dateOfBirth: birthDateForAge(years), age: years };
       const entrant = await conformation.makeEntrant({ score, money: 250, horse });
       await giveRank(entrant.horse.id, 'accomplished', conformationScope);
       await conformation.enter(show, entrant);
