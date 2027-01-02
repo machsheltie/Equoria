@@ -577,6 +577,13 @@ test.describe('the built game', () => {
       // In each load the second of the two files waits until the first one is done.
       let firstDone = 0;
       let secondAsked = 0;
+      let pagesForStylesheet = 0;
+      page.on('response', (response) => {
+        const isPage = response.headers()['content-type']?.startsWith('text/html');
+        if (response.request().resourceType() === 'stylesheet' && response.ok() && isPage) {
+          pagesForStylesheet += 1;
+        }
+      });
       const second = async () => {
         const load = (secondAsked += 1);
         await expect.poll(() => firstDone).toBeGreaterThanOrEqual(load);
@@ -588,12 +595,7 @@ test.describe('the built game', () => {
         if (failure === 'breaks off') await route.abort('connectionreset');
         else if (failure === 'is answered with the page itself') {
           // As the live server answers for a file it does not have: 200 and index.html.
-          const gone = new URL('/assets/gone.css', route.request().url()).href;
-          const answer = page.waitForResponse((response) => response.url().endsWith(stylesheet));
-          await route.fallback({ url: gone });
-          const response = await answer;
-          expect(response.status()).toBe(200);
-          expect(response.headers()['content-type']).toContain('text/html');
+          await route.fallback({ url: new URL('/assets/gone.css', route.request().url()).href });
         } else await route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
         if (order === 'before') firstDone += 1;
       });
@@ -609,6 +611,7 @@ test.describe('the built game', () => {
       expect(await page.evaluate(() => performance.now())).toBeLessThan(5_000);
       await page.waitForTimeout(2_000);
       expect(asked).toBe(2);
+      expect(pagesForStylesheet).toBe(failure === 'is answered with the page itself' ? 2 : 0);
       await expect(stableCard(page)).toHaveCount(0);
     });
   }
