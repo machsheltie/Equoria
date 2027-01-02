@@ -91,7 +91,7 @@ describe('a link pressed in the game', () => {
     expect(isSlow()).toBe(false);
     await goBack();
     expect(screen.getByText('Home page')).toBeVisible();
-    // Its code is here now: no card, not even for a moment.
+    // Its code is here now.
     await press('First');
     expect(screen.getByText('First page')).toBeVisible();
   });
@@ -104,6 +104,21 @@ describe('a link pressed in the game', () => {
     await goBack();
     expect(screen.getByText('Home page')).toBeVisible();
     expect(isSlow()).toBe(false);
+  });
+
+  it('after a card and Back, the next slow link has its own 15 seconds', async () => {
+    openGame();
+    await press('First');
+    await pass(20_000);
+    expect(isSlow()).toBe(true);
+    await goBack();
+    await press('Second');
+    expect(isSlow()).toBe(false);
+    await pass(14_999);
+    expect(isSlow()).toBe(false);
+    expect(screen.getByText('Home page')).toBeVisible();
+    await pass(1);
+    expect(isSlow()).toBe(true);
   });
 
   it('counts each link from its own press', async () => {
