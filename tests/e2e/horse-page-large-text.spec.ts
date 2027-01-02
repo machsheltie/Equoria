@@ -13,7 +13,11 @@ import { test, expect, type Page } from '@playwright/test';
 import { setTextSize } from './helpers/rosterPage';
 import { born, horsePageApp, usualAnswers, type HorseAnswers } from './helpers/horsePageApp';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({
+  storageState: { cookies: [], origins: [] },
+  // A computer's scroll bar takes some of the width, as it does for a player.
+  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
 
 const foal = {
   ...usualAnswers({ dateOfBirth: born(3), age: 0, ageYears: 0 }),
