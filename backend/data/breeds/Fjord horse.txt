@@ -7,6 +7,11 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Always dun, foals too (Equoria-dklvd.2, owner ruling 2026-12-30, chat-1230-no-foal-only-colors): the Norwegian breeding plan
+-- (4.7) approves five dun colors and no other, and all 121 tested Fjord horses had two Dun genes. So no pair without D is ever
+-- born: those pairs are in disallowedCombinations.
+-- Two Creams are sold, rarely, by owner ruling Q-DESK-1308 B, though the plan does not approve them: every color a foal can
+-- have is sold too.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Fjord horse', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -18,7 +23,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "D/D",
@@ -71,7 +77,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ]
   },
-  "disallowedCombinations": {},
+  "disallowedCombinations": {"D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"]},
   "alleleWeights": {
     "E_Extension": {
       "e/e": 0.05,
@@ -81,7 +87,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.05, "A/a": 0.3564, "A/A": 0.3168, "A/At": 0.16, "At/At": 0.02, "At/a": 0.09, "A+/A": 0.0032, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 0.92,
-      "n/Cr": 0.08
+      "n/Cr": 0.0783,
+      "Cr/Cr": 0.0017
     },
     "D_Dun": {
       "D/D": 0.5,
