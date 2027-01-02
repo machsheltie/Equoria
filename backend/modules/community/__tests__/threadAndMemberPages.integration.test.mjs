@@ -5,14 +5,18 @@
  * whatever players post. Paging either way shows every post once, in one order, also when a
  * post is added or removed between two pages. Hidden, muted, blocked and held posts and the
  * viewer's report marks are right on every page. Real HTTP, real auth, real database.
+ *
+ * GET /api/v1/clubs/:id answers a club's members a page at a time too, by count alone: each
+ * member once, in the order they joined, and a member of a later page can become president.
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { walkPages } from '../../../__tests__/helpers/keysetWalk.mjs';
 import { postMaxLength } from '../../../constants/communityTextLimits.mjs';
@@ -26,6 +30,7 @@ const minute = i => new Date(opened.getTime() + i * 60_000);
 
 const cleanup = createCleanupTracker();
 const userIds = [];
+const clubIds = [];
 
 async function makeUser() {
   const suffix = randomBytes(8).toString('hex');
@@ -120,6 +125,8 @@ beforeAll(async () => {
   cleanup.add(() => prisma.forumThread.deleteMany({ where: { authorId: scope() } }), 'threads');
   cleanup.add(() => prisma.forumPost.deleteMany({ where: { authorId: scope() } }), 'posts');
   cleanup.add(() => prisma.playerBlock.deleteMany({ where: { blockerId: scope() } }), 'blocks');
+  // The memberships go with their club.
+  cleanup.add(() => prisma.club.deleteMany({ where: { id: { in: clubIds } } }), 'clubs');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
   writer = await makeUser();
   reader = await makeUser();
@@ -423,5 +430,153 @@ describe('a block made while the thread is open', () => {
     });
     const data = await page(thread, guest, { cursor: pageInfo.nextCursor });
     expect(data).toEqual({ threadHidden: true });
+  });
+});
+
+describe("a club's members", () => {
+  /** A club its president opened, with `count` more members; `joinedAt(i)` is when each joined. */
+  async function makeClub(count, joinedAt = minute) {
+    const president = await makeUser();
+    const club = await prisma.club.create({
+      data: {
+        name: `TestFixture-MemberPages-${randomBytes(6).toString('hex')}`,
+        type: 'discipline',
+        category: 'Dressage',
+        description: 'Member pages test club',
+        leaderId: president.id,
+      },
+    });
+    clubIds.push(club.id);
+    const people = Array.from({ length: count }, () => {
+      const suffix = randomBytes(8).toString('hex');
+      return {
+        id: randomUUID(),
+        email: `memberpages-${suffix}@test.com`,
+        username: `memberpages${suffix}`,
+        password: 'not-a-real-hash',
+        firstName: 'Member',
+        lastName: 'Pages',
+      };
+    });
+    await prisma.user.createMany({ data: people });
+    userIds.push(...people.map(p => p.id));
+    const rows = await prisma.clubMembership.createManyAndReturn({
+      data: [
+        { clubId: club.id, userId: president.id, role: 'president', joinedAt: opened },
+        ...people.map((p, i) => ({
+          clubId: club.id,
+          userId: p.id,
+          role: 'member',
+          joinedAt: joinedAt(i + 1),
+        })),
+      ],
+    });
+    const inOrder = rows.sort((a, b) => a.joinedAt - b.joinedAt || a.id - b.id);
+    return { ...club, president, ids: inOrder.map(m => m.id) };
+  }
+
+  const ask = (clubId, query = {}) =>
+    request(app).get(`/api/v1/clubs/${clubId}`).set('Authorization', `Bearer ${reader.token}`).query(query);
+
+  async function members(club, query) {
+    const res = await ask(club.id, query);
+    expect({ status: res.status, message: res.body.message }).toEqual({
+      status: 200,
+      message: undefined,
+    });
+    return res.body.data;
+  }
+
+  const walk = (club, limit, rest = {}) =>
+    walkPages({
+      fetchPage: cursor => members(club, { limit, cursor }),
+      idsOf: data => data.club.members.map(m => m.id),
+      pageInfoOf: data => data.pageInfo,
+      ...rest,
+    });
+
+  it('come a hundred at a time, each once, in the order they joined', async () => {
+    const club = await makeClub(119);
+    const { ids, sizes } = await walk(club);
+    expect(sizes).toEqual([100, 20]);
+    expect(ids).toEqual(club.ids);
+  }, 60_000);
+
+  it('are never more than a hundred to a page, whatever is asked for', async () => {
+    const club = await makeClub(100);
+    expect((await members(club, { limit: 5000 })).club.members).toHaveLength(100);
+  }, 60_000);
+
+  it('have no next page when they fit one', async () => {
+    const club = await makeClub(2);
+    const data = await members(club);
+    expect(data.club.members.map(m => m.id)).toEqual(club.ids);
+    expect(data.pageInfo).toEqual({ nextCursor: null, hasMore: false });
+  });
+
+  it('keep one order when many joined at the same moment', async () => {
+    const club = await makeClub(7, () => opened);
+    const { ids, sizes } = await walk(club, 3);
+    expect(sizes).toEqual([3, 3, 2]);
+    expect(ids).toEqual(club.ids);
+  });
+
+  it('are neither skipped nor repeated when one leaves and one joins between two pages', async () => {
+    const club = await makeClub(7);
+    const joiner = await makeUser();
+    let joinedId;
+    const { ids } = await walk(club, 3, {
+      afterFirstPage: async () => {
+        // The last row of the first page, which the next page starts after.
+        await prisma.clubMembership.delete({ where: { id: club.ids[2] } });
+        const joined = await prisma.clubMembership.create({
+          data: { clubId: club.id, userId: joiner.id, role: 'member' },
+        });
+        joinedId = joined.id;
+      },
+    });
+    expect(ids).toEqual([...club.ids, joinedId]);
+  });
+
+  it('come with the same club on every page', async () => {
+    const club = await makeClub(4);
+    const first = await members(club, { limit: 3 });
+    const second = await members(club, { limit: 3, cursor: first.pageInfo.nextCursor });
+    const { members: firstMembers, ...clubOnFirst } = first.club;
+    const { members: secondMembers, ...clubOnSecond } = second.club;
+    expect([firstMembers.length, secondMembers.length]).toEqual([3, 2]);
+    expect(clubOnFirst).toMatchObject({ id: club.id, leader: { id: club.president.id } });
+    expect(clubOnSecond).toEqual(clubOnFirst);
+  });
+
+  it('refuse a page marker the game did not make, and a club that is not there', async () => {
+    const club = await makeClub(1);
+    const refused = await ask(club.id, { cursor: 'not-a-marker' });
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toBe('Invalid cursor');
+    expect((await ask(2147483647)).status).toBe(404);
+  });
+
+  it('let a member of a later page become president', async () => {
+    const club = await makeClub(5);
+    const first = await members(club, { limit: 3 });
+    const second = await members(club, { limit: 3, cursor: first.pageInfo.nextCursor });
+    const chosen = second.club.members.at(-1);
+    expect(first.club.members.map(m => m.id)).not.toContain(chosen.id);
+
+    const { token } = club.president;
+    const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+    const res = await request(app)
+      .patch(`/api/v1/clubs/${club.id}/transfer-leadership`)
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({ newPresidentId: chosen.user.id });
+    expect({ status: res.status, message: res.body.message }).toMatchObject({ status: 200 });
+
+    const after = await members(club, { limit: 3, cursor: first.pageInfo.nextCursor });
+    expect(after.club.leader.id).toBe(chosen.user.id);
+    expect(after.club.members.at(-1)).toMatchObject({ id: chosen.id, role: 'president' });
   });
 });
