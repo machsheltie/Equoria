@@ -3,7 +3,7 @@
  * quick taps on Edit would press Take off sale or End stud listing. A key does not wait, and
  * the browser itself counts a mouse's second click as a double click, which is refused.
  */
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { delay } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { answerListings, listing, lookFirst, openEdit, setVisitDown } from './saleBooksHarness';
@@ -31,6 +31,31 @@ describe.each(offButtons)('%s', (name, request) => {
 
     await lookFirst();
     await tap(user, button);
+    await passes();
+    expect(requests(sent)).toEqual([request]);
+  });
+
+  it('rests like a tap on a device that does not say what pointed', async () => {
+    const sent = answerListings([listing()]);
+    const { edit } = await openEdit();
+    const button = edit.getByRole('button', { name });
+    const pointer = { pointerId: 7, pointerType: '' };
+    const press = () => {
+      fireEvent.pointerDown(button, pointer);
+      fireEvent.mouseDown(button);
+      fireEvent.pointerUp(button, pointer);
+      fireEvent.mouseUp(button);
+      fireEvent(
+        button,
+        new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, ...pointer })
+      );
+    };
+    press();
+    await passes();
+    expect(requests(sent)).toEqual([]);
+
+    await lookFirst();
+    press();
     await passes();
     expect(requests(sent)).toEqual([request]);
   });
