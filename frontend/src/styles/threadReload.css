@@ -14,3 +14,10 @@
 .thread-reload:not(:empty) ~ * :is(a, button, input, textarea, [tabindex]) {
   scroll-margin-top: 6.5rem;
 }
+
+/* With very large text on a phone (200% on 390 px is 12em wide) the words take many more lines. */
+@media (max-width: 18em) {
+  .thread-reload:not(:empty) ~ * :is(a, button, input, textarea, [tabindex]) {
+    scroll-margin-top: 12rem;
+  }
+}
