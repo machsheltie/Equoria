@@ -20,7 +20,6 @@ import {
   useQuery,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from '@tanstack/react-query';
 import {
   horseMarketplaceApi,
