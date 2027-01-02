@@ -1,16 +1,17 @@
 /**
  * The horse page at double-size text on tablet widths (Equoria-82c48).
  *
- * Its two-column parts began at a width in pixels, so large text was squeezed
- * into them: words broke in two and body part names ran into their ratings.
- * The temperament guide and the ten stats were measured too and were not broken.
- * They now begin at the same normal-size width counted in text size, so one
- * column at double text and no change at normal text. The server's answers are
- * given.
+ * Its side-by-side parts began at a width in pixels, so large text was squeezed
+ * into them: words broke in two, body part names ran into their ratings, and the
+ * names of the ten stats, the training choices and the studbook's second title
+ * ran out of their boxes. They now begin at the same normal-size width counted in
+ * text size, so fewer columns at double text and no change at normal text. The
+ * temperament guide was measured too and was not broken. The server's answers
+ * are given.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { setTextSize } from './helpers/rosterPage';
-import { born, horsePageApp, usualAnswers } from './helpers/horsePageApp';
+import { born, horsePageApp, usualAnswers, type HorseAnswers } from './helpers/horsePageApp';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -21,25 +22,31 @@ const foal = {
       {
         id: 1,
         description: 'Gentle introduction to the grooming brushes',
-        timestamp: born(1),
+        // A fixed day: how wide the date is decides the room left for the words.
+        timestamp: '2026-12-30T17:00:00.000Z',
       },
     ],
     completedMilestones: [{ id: 'bond-25' }],
   },
 };
 
-async function open(page: Page, width: number, text: number) {
+/** The ten stats above the tabs, by what they hold. */
+const statTiles = 'div:has(> div > [data-testid^="horse-quick-stat-"])';
+
+async function open(page: Page, width: number, text: number, answers: HorseAnswers = foal) {
   await page.setViewportSize({ width, height: 900 });
   await setTextSize(page, text);
-  await horsePageApp(page, foal, 'today');
+  await horsePageApp(page, answers, 'today');
   await page.goto('/horses/7');
   // Large text that did not take would prove nothing.
   await expect(page.locator('html')).toHaveCSS('font-size', `${text}px`);
 }
 
 /** Words broken over two lines, and things wider than their own box, in `part`. */
-const misfits = (page: Page, part: string) =>
-  page.locator(part).evaluateAll(async (roots) => {
+async function misfits(page: Page, part: string) {
+  // With nothing to read there would be nothing wrong.
+  await expect(page.locator(part).first()).toBeVisible();
+  return page.locator(part).evaluateAll(async (roots) => {
     await document.fonts.ready;
     const found: string[] = [];
     for (const node of roots.flatMap((root) => [...root.querySelectorAll<HTMLElement>('*')])) {
@@ -60,6 +67,7 @@ const misfits = (page: Page, part: string) =>
     }
     return found;
   });
+}
 
 const tracks = (page: Page, part: string) =>
   page
@@ -77,31 +85,63 @@ for (const width of [768, 1024]) {
 }
 
 for (const width of [768, 1024, 1280]) {
+  test(`the ten stats keep inside their tiles at ${width} wide with double text`, async ({
+    page,
+  }) => {
+    await open(page, width, 32);
+    await expect(page.locator(`${statTiles} > div`)).toHaveCount(10);
+    expect(await misfits(page, statTiles)).toEqual([]);
+  });
+
+  test(`the training choices read at ${width} wide with double text`, async ({ page }) => {
+    await open(page, width, 32, usualAnswers());
+    await page.getByRole('tab', { name: 'Training', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Steeplechase/ })).toBeVisible();
+    expect(await misfits(page, '.discipline-picker__groups')).toEqual([]);
+  });
+
+  test(`the studbook's titles keep inside its pages at ${width} wide with double text`, async ({
+    page,
+  }) => {
+    await open(page, width, 32, usualAnswers());
+    await page.getByRole('tab', { name: 'Pedigree', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Five Generations' })).toBeVisible();
+    expect(await misfits(page, '.studbook__header')).toEqual([]);
+  });
+
   test(`body part names keep clear of their ratings at ${width} wide with double text`, async ({
     page,
   }) => {
     await open(page, width, 32);
     await page.getByRole('tab', { name: 'Conformation', exact: true }).click();
-    await expect(page.getByText('Hindquarters', { exact: true })).toBeVisible();
-    // Each name ends, with its help button, before its rating begins.
-    const collisions = await page.locator('.horse-body-name').evaluateAll(async (names) => {
+    const names = page.locator('.horse-body-name');
+    await expect(names.filter({ hasText: 'Hindquarters' })).toBeVisible();
+    // Each name, with its help button, ends inside its own box, which ends before
+    // the rating beside it begins.
+    const spilling = await names.evaluateAll(async (all) => {
       await document.fonts.ready;
-      return names
-        .filter((name) => {
-          const end = name.lastElementChild!.getBoundingClientRect().right;
-          return end > name.nextElementSibling!.getBoundingClientRect().left + 1;
-        })
+      return all
+        .filter((name) => name.scrollWidth > name.clientWidth + 1)
         .map((name) => name.textContent?.trim().slice(0, 40));
     });
-    expect(collisions).toEqual([]);
+    expect(spilling).toEqual([]);
   });
 }
 
-test('at normal text the two columns still begin at 768 wide', async ({ page }) => {
-  await open(page, 768, 16);
+test('at normal text the side-by-side parts still begin at the same widths', async ({ page }) => {
+  await open(page, 768, 16, usualAnswers());
   await expect(page.getByTestId('horse-temperament-value')).toBeVisible();
   expect(await tracks(page, '.horse-page-columns')).toBe(2);
+  expect(await tracks(page, statTiles)).toBe(5);
   await page.getByRole('tab', { name: 'Conformation', exact: true }).click();
-  await expect(page.getByText('Hindquarters', { exact: true })).toBeVisible();
+  await expect(page.locator('.horse-body-name').first()).toBeVisible();
   expect(await tracks(page, '.horse-page-ledger--paired')).toBe(2);
+  await page.getByRole('tab', { name: 'Training', exact: true }).click();
+  await expect(page.locator('.discipline-picker__groups')).toBeVisible();
+  expect(await tracks(page, '.discipline-picker__groups')).toBe(2);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  expect(await tracks(page, '.discipline-picker__groups')).toBe(4);
+  await page.getByRole('tab', { name: 'Pedigree', exact: true }).click();
+  await expect(page.locator('.studbook')).toBeVisible();
+  expect(await tracks(page, '.studbook')).toBe(2);
 });
