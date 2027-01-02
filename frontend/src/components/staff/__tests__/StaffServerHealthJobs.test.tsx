@@ -422,3 +422,52 @@ describe('StaffServerHealth: scheduled jobs and live connections (q158)', () => 
     await waitFor(() => expect(liveCalls).toBe(2));
   });
 });
+
+describe('StaffServerHealth: a job after a server restart (Equoria-cmuj7)', () => {
+  function stubFoaling(entry: Record<string, unknown>) {
+    stubAll({
+      health: () =>
+        HttpResponse.json({
+          jobHealth: {
+            ...jobHealth,
+            jobs: {
+              ...jobHealth.jobs,
+              foaling: { ...jobHealth.jobs.foaling, lastStartedAt: null, ...entry },
+            },
+          },
+        }),
+    });
+  }
+
+  it.each([
+    ['error', 'failed'],
+    ['skipped-held', 'skipped, because the nightly jobs were on hold'],
+  ])('says how a latest %s run ended, not the older success', async (status, words) => {
+    stubFoaling({
+      status: 'success',
+      lastFinishedAt: '2026-12-01T05:00:02.000Z',
+      latestRun: { status, lastFinishedAt: '2026-12-08T05:00:02.000Z' },
+    });
+    renderPanel();
+
+    const foals = await screen.findByRole('listitem', { name: 'Foals being born' });
+    const line = within(foals).getByText(/^Last finished /);
+    expect(line).toHaveTextContent(`: it ${words}.`);
+    expect(line).toHaveTextContent(/Dec(ember)? 8|12\/8/);
+  });
+
+  it('shows the failed run of a job that has never succeeded', async () => {
+    stubFoaling({
+      status: 'never-run',
+      lastFinishedAt: null,
+      latestRun: { status: 'error', lastFinishedAt: '2026-12-08T05:00:02.000Z' },
+    });
+    renderPanel();
+
+    const foals = await screen.findByRole('listitem', { name: 'Foals being born' });
+    expect(within(foals).getByText(/^Last finished .+: it failed\.$/)).toBeInTheDocument();
+    expect(
+      within(foals).queryByText('It has not run since the server last started.')
+    ).not.toBeInTheDocument();
+  });
+});
