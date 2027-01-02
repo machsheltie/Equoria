@@ -176,8 +176,9 @@
 /* Tablet (2 columns) and desktop (4 columns): gallery rail with varied drops
    and frame proportions by position, words directly beneath each frame. */
 @media (min-width: 768px) {
+  /* Under the first row's own rail, so it runs on past a row that is not full. */
   .hall-wall__rail {
-    display: none;
+    margin-bottom: -6px;
   }
 
   .hall-wall__list {
