@@ -33,9 +33,10 @@ export const threadPageTextBytes = 1_000_000;
  * The most one page of the staff action log holds, in measured bytes (Equoria-ozxzx): a page ends
  * before the entry that would pass it, and a first entry always comes. An entry is measured as the
  * JSON text PostgreSQL writes for the whole row, which is never fewer bytes than the units sent,
- * so a page is under 8,000,000 units of the 10,485,760 allowed. The widest entry is an edit, which
- * keeps the old and the new text: the seven-unit character above measures nine bytes (six and
- * three), so 2 x 63,206 x 9 = 1,137,708, and seven of those fit. Fifty edits of the longest posts
- * in plain letters are about 6,400,000: still one page of fifty.
+ * so a page is under 8,000,000 units of the 10,485,760 allowed; a single larger entry, which comes
+ * alone, is the exception, and no staff tool writes one. The widest entry is an edit, which keeps
+ * the old and the new text: the seven-unit character above measures nine bytes (six and three), so
+ * 2 x 63,206 x 9 = 1,137,708, and seven of those fit. Fifty edits of the longest posts in plain
+ * letters are about 6,400,000: still one page of fifty.
  */
 export const staffLogPageBytes = 8_000_000;
