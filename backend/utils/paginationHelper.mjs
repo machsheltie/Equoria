@@ -446,6 +446,24 @@ export async function findKeysetPage(
   };
 }
 
+/**
+ * The rows at the front of a page that fit in it together, by the size of each; always the
+ * first, so a page never comes back empty and its reader can always go on.
+ *
+ * @param {Array<{ id: number }>} rows in the page's order
+ * @param {Map<number, number>} bytesById a row that has gone since it was found has no size
+ * @param {number} maxBytes
+ * @returns {Array<{ id: number }>}
+ */
+export function rowsThatFit(rows, bytesById, maxBytes) {
+  let total = 0;
+  const over = rows.findIndex((row, i) => {
+    total += bytesById.get(row.id) ?? 0;
+    return i > 0 && total > maxBytes;
+  });
+  return over === -1 ? rows : rows.slice(0, over);
+}
+
 // Default export
 export default {
   paginationDefaults,
@@ -458,5 +476,6 @@ export default {
   decodeCursor,
   keysetWhere,
   findKeysetPage,
+  rowsThatFit,
   InvalidCursorError,
 };

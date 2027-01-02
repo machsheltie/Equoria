@@ -139,7 +139,9 @@ account and role, time, capability, target (player, horse, show, post, IP or
 device), required reason, before/after values where something changed,
 outcome, and a link to the entry it reverses. The admin sees and filters every
 entry, by any account that has ever written to the log, so a revoked or erased
-steward stays choosable (STAFF-CR-16); a moderator sees their own. Every later staff tool writes here;
+steward stays choosable (STAFF-CR-16); a moderator sees their own. A page
+holds 50 entries, or fewer when they keep long post texts; each entry still comes
+whole, and "Show older entries" reaches every one. Every later staff tool writes here;
 an action and its log entry commit in one transaction. Ticket replies (without
 their text) and successful check-ins are logged too. Erasing an account keeps
 its staff log entries under the account ID, and keeps its tickets and replies

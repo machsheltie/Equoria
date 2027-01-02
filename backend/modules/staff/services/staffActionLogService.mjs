@@ -8,8 +8,10 @@
  * transaction, with recordStaffFailure.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { staffLogPageBytes } from '../../../constants/communityTextLimits.mjs';
 import AppError from '../../../errors/AppError.mjs';
+import { rowsThatFit } from '../../../utils/paginationHelper.mjs';
 
 export const logPageSize = 50;
 
@@ -83,7 +85,24 @@ export async function recordStaffFailure(entry) {
 }
 
 /**
- * One page of entries, newest first by id.
+ * The entries at the front of `rows` that fit in one answer together; always the first. Each is
+ * measured whole, as the JSON the database writes for it: pg_column_size would give the
+ * compressed size, which says nothing about the answer.
+ */
+async function thoseThatFit(rows) {
+  if (rows.length < 2) {
+    return rows;
+  }
+  const measured = await prisma.$queryRaw`
+    SELECT id, octet_length(to_jsonb(entry)::text) AS bytes FROM "staff_action_log" entry
+    WHERE id IN (${Prisma.join(rows.map(row => row.id))})`;
+  const bytesOf = new Map(measured.map(({ id, bytes }) => [id, bytes]));
+  return rowsThatFit(rows, bytesOf, staffLogPageBytes);
+}
+
+/**
+ * One page of entries, newest first by id: 50, or fewer when they hold long texts (an edited or
+ * removed post is kept whole), so that the log always opens (Equoria-ozxzx).
  * @param {{ actorId?: string, targetType?: string, targetId?: string, capability?: string, cursor?: number }} filter
  * @returns {Promise<{ entries: object[], nextCursor: number | null }>}
  */
@@ -104,13 +123,19 @@ export async function listStaffActions({ actorId, targetType, targetId, capabili
   if (cursor !== undefined) {
     where.id = { lt: cursor };
   }
-  const rows = await prisma.staffActionLog.findMany({
+  const found = await prisma.staffActionLog.findMany({
     where,
     orderBy: { id: 'desc' },
     take: logPageSize + 1,
+    select: { id: true },
   });
-  const entries = rows.slice(0, logPageSize);
-  const nextCursor = rows.length > logPageSize ? entries[entries.length - 1].id : null;
+  const kept = await thoseThatFit(found.slice(0, logPageSize));
+  const entries = await prisma.staffActionLog.findMany({
+    where: { id: { in: kept.map(row => row.id) } },
+    orderBy: { id: 'desc' },
+  });
+  // The last entry shown, not the last one found: the next page starts right after it.
+  const nextCursor = kept.length < found.length ? kept.at(-1).id : null;
   return { entries, nextCursor };
 }
 
