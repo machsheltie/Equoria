@@ -135,7 +135,7 @@ export async function getMyClubs(req, res) {
   }
 }
 
-/** GET /api/clubs/:id */
+/** GET /api/clubs/:id: the club, and its members a page at a time in the order they joined. */
 export async function getClub(req, res) {
   const id = positiveIdFrom(req.params.id);
   if (!id || id <= 0) {
@@ -144,16 +144,31 @@ export async function getClub(req, res) {
   try {
     const club = await prisma.club.findUnique({
       where: { id },
-      select: {
-        ...clubWithLeaderSelect,
-        members: { include: { user: { select: userSelect } }, orderBy: { joinedAt: 'asc' } },
-      },
+      select: clubWithLeaderSelect,
     });
     if (!club) {
       return res.status(404).json({ success: false, message: 'Club not found' });
     }
-    return res.json({ success: true, data: { club } });
+    const { limit, cursor, skip } = readKeysetParams(req.query, clubListLimits);
+    const { items: members, pageInfo } = await findKeysetPage(
+      args => prisma.clubMembership.findMany(args),
+      {
+        where: { clubId: id },
+        sort: [
+          { key: 'joinedAt', dir: 'asc', type: 'date' },
+          { key: 'id', dir: 'asc', type: 'int' },
+        ],
+        limit,
+        cursor,
+        skip,
+        extra: { include: { user: { select: userSelect } } },
+      },
+    );
+    return res.json({ success: true, data: { club: { ...club, members }, pageInfo } });
   } catch (error) {
+    if (sendInvalidCursor(res, error)) {
+      return undefined;
+    }
     logger.error(`[clubController.getClub] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch club' });
   }

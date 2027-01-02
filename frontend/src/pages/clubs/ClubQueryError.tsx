@@ -5,7 +5,7 @@
  * an empty state. Copy comes from `userMessageFor` (class-mapped, never the
  * server's words); retry is offered only where retrying can help. Sized for a
  * single election card or club row, where a full `ErrorState` panel would
- * swamp the content around it.
+ * swamp the content around it. `lead` says what the failure means for rows that stay.
  */
 
 import React from 'react';
@@ -15,13 +15,14 @@ import { userMessageFor } from '@/lib/http/userMessage';
 
 export const ClubQueryError: React.FC<{
   error: unknown;
+  lead?: string;
   onRetry: () => void;
   className?: string;
-}> = ({ error, onRetry, className }) => {
+}> = ({ error, lead, onRetry, className }) => {
   const { message, retryable } = userMessageFor(error);
   return (
     <div className={className}>
-      <InlineError message={message} />
+      <InlineError message={lead ? `${lead} ${message}` : message} />
       {retryable && (
         <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
           Try Again

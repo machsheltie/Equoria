@@ -3,7 +3,7 @@
  *
  *   GET    /api/v1/clubs                               → { clubs: Club[] }
  *   GET    /api/v1/clubs/mine                          → { memberships: ClubMembership[] }
- *   GET    /api/v1/clubs/:id                           → { club: Club & members }
+ *   GET    /api/v1/clubs/:id                           → { club: Club & members }, a page of members
  *   POST   /api/v1/clubs/:id/join                      → { membership: ClubMembership }
  *   DELETE /api/v1/clubs/:id/leave                     → void
  *   GET    /api/v1/clubs/:id/elections                 → { elections: ClubElection[] }
@@ -129,8 +129,10 @@ export const clubsApi = {
     apiClient.get<{ memberships: ClubMembership[]; pageInfo?: ClubPageInfo }>(
       `/api/v1/clubs/mine${withCursor(new URLSearchParams(), cursor)}`
     ),
-  getClub: (id: number) =>
-    apiClient.get<{ club: Club & { members: ClubMember[] } }>(`/api/v1/clubs/${id}`),
+  getClub: (id: number, cursor?: string) =>
+    apiClient.get<{ club: Club & { members: ClubMember[] }; pageInfo?: ClubPageInfo }>(
+      `/api/v1/clubs/${id}${withCursor(new URLSearchParams(), cursor)}`
+    ),
   joinClub: (id: number) =>
     apiClient.post<{ membership: ClubMembership }>(`/api/v1/clubs/${id}/join`, {}),
   leaveClub: (id: number) => apiClient.delete<void>(`/api/v1/clubs/${id}/leave`),
