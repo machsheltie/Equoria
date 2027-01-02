@@ -296,6 +296,55 @@ const percheronAndNivernais = {
     }),
   },
 };
+// Part four (Q-DESK-1307 for the two Creams of the Criollo and the Mangalarga Marchador): two Pearls, two leopard copies, the two
+// Creams of these breeds, and the two splash genes of the Spanish Mustang.
+const pearl = (none, oneBefore, oneNow, two) =>
+  gene(['n/n', 'n/prl'], { 'n/n': none, 'n/prl': oneBefore }, ['n/n', 'n/prl', 'prl/prl'], {
+    'n/n': none,
+    'n/prl': oneNow,
+    'prl/prl': two,
+  });
+const leopardPairs = ['lp/lp', 'LP/lp', 'LP/LP'];
+const leopard = (none, oneBefore, oneNow, two, allowedBefore = ['lp/lp', 'LP/lp']) =>
+  gene(allowedBefore, { 'lp/lp': none, 'LP/lp': oneBefore }, leopardPairs, {
+    'lp/lp': none,
+    'LP/lp': oneNow,
+    'LP/LP': two,
+  });
+const rarePearl = { Prl_Pearl: pearl(0.99, 0.01, 0.009, 0.001) };
+const doublePearlsAndLeopards = {
+  Azteca: { ...rarePearl },
+  Cartujano: { Prl_Pearl: pearl(0.98, 0.02, 0.019, 0.001) },
+  Warlander: { ...rarePearl },
+  ...Object.fromEntries([
+    ...cream(0.9, 0.1, 0.0974, 0.0026, ['Criollo']),
+    ...cream(0.93, 0.07, 0.0687, 0.0013, ['Cuban Criollo', 'Mangalarga', 'Mangalarga Marchador']),
+    ...cream(0.772, 0.228, 0.2133, 0.0147, ['Colonial Spanish horse']),
+    ...cream(0.87, 0.13, 0.1255, 0.0045, ['Dutch Miniature']),
+    ...cream(0.7778, 0.2222, 0.2083, 0.0139, ['German Classic Pony']),
+    ...cream(0.989, 0.011, 0.01, 0.001, ['Polish Half-bred']),
+  ]),
+  'Datong horse': { LP_LeopardComplex: leopard(0.97, 0.03, 0.029, 0.001) },
+  'Miquelon horse': { LP_LeopardComplex: leopard(0.98, 0.02, 0.019, 0.001) },
+  // Two leopard copies were allowed before, only without a weight.
+  'South German Coldblood': { LP_LeopardComplex: leopard(0.99, 0.01, 0.009, 0.001, leopardPairs) },
+  'Spanish Mustang': {
+    LP_LeopardComplex: leopard(0.98, 0.02, 0.019, 0.001),
+    SW_SplashWhite: gene(splashPairs, { 'n/n': 0.98, 'SW1/n': 0.02 }, splashPairs, {
+      'n/n': 0.98,
+      'SW1/n': 0.019,
+      'SW1/SW1': 0.001,
+    }),
+  },
+  'Tushetian horse': { LP_LeopardComplex: leopard(0.95, 0.05, 0.049, 0.001) },
+};
+for (const breed of ['Criollo', 'Cuban Criollo', 'Mangalarga', 'Mangalarga Marchador']) {
+  Object.assign(doublePearlsAndLeopards[breed], rarePearl);
+}
+doublePearlsAndLeopards['Colonial Spanish horse'].LP_LeopardComplex = leopard(0.9467, 0.0533, 0.0523, 0.001);
+doublePearlsAndLeopards['Dutch Miniature'].LP_LeopardComplex = leopard(0.9765, 0.0235, 0.0225, 0.001);
+doublePearlsAndLeopards['German Classic Pony'].LP_LeopardComplex = leopard(0.9783, 0.0217, 0.0207, 0.001);
+doublePearlsAndLeopards['Polish Half-bred'].LP_LeopardComplex = leopard(0.9877, 0.0123, 0.0113, 0.001);
 /** The bay/black tendency mean of a breed before and after the landing that moves its Agouti weights. */
 const movedMeans = { Nivernais: { before: 555, after: 500 }, Percheron: { before: 551, after: 554 } };
 const threeShades = { light: 0.3, standard: 0.4, dark: 0.3 };
@@ -348,6 +397,7 @@ const landings = [
   ['20270103140000_breed_white_patterns_three_more', 3, splashInThreeBreeds],
   ['20270103150000_welara_and_welsh_cob_colors', 2, welaraAndWelshCob, addedShades],
   ['20270103160000_percheron_and_nivernais_colors', 2, percheronAndNivernais, {}, movedMeans],
+  ['20270103180000_double_pearls_and_leopards', 16, doublePearlsAndLeopards],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));

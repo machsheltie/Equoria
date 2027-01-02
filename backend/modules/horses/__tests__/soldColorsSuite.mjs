@@ -79,6 +79,40 @@ export const doubleCreamGenes = {
   'Silver Ivory Champagne': { ...twoCreams, ...champagne, ...silver },
 };
 
+const twoPearls = { Prl_Pearl: 'prl/prl' };
+const onePearl = { Prl_Pearl: 'n/prl' };
+
+/** The double Pearl colors, and the double cream colors with a Pearl, with the genes that make them. */
+export const doublePearlGenes = {
+  'Chestnut Pearl': { ...twoPearls, ...chestnut },
+  'Black Pearl': { ...twoPearls, ...black },
+  'Bay Pearl': twoPearls,
+  'Seal Pearl': { ...twoPearls, ...sealBrown },
+  'Wild Bay Pearl': { ...twoPearls, ...wildBay },
+  'Chestnut Pearl Dun': { ...twoPearls, ...chestnut, ...dun },
+  'Black Pearl Dun': { ...twoPearls, ...black, ...dun },
+  'Bay Pearl Dun': { ...twoPearls, ...dun },
+  'Seal Pearl Dun': { ...twoPearls, ...sealBrown, ...dun },
+  'Chestnut Pearl Roan': { ...twoPearls, ...chestnut, ...roan },
+  'Black Pearl Roan': { ...twoPearls, ...black, ...roan },
+  'Gold Champagne Pearl': { ...twoPearls, ...chestnut, ...champagne },
+  'Classic Champagne Pearl': { ...twoPearls, ...black, ...champagne },
+  'Amber Champagne Pearl': { ...twoPearls, ...champagne },
+  'Sable Champagne Pearl': { ...twoPearls, ...sealBrown, ...champagne },
+  'Wild Amber Champagne Pearl': { ...twoPearls, ...wildBay, ...champagne },
+  'Cremello Pearl': { ...twoCreams, ...chestnut, ...onePearl },
+  'Perlino Pearl': { ...twoCreams, ...onePearl },
+  'Seal Perlino Pearl': { ...twoCreams, ...sealBrown, ...onePearl },
+  'Smoky Cream Pearl': { ...twoCreams, ...black, ...onePearl },
+  'Wild Perlino Pearl': { ...twoCreams, ...wildBay, ...onePearl },
+};
+
+/** The two looks of two leopard copies, with the genes that make them. */
+export const leopardGenes = {
+  'Fewspot Leopard': { LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/patn1' },
+  Snowcap: { LP_LeopardComplex: 'LP/LP' },
+};
+
 const allOf = (names, genes) => Object.fromEntries(names.map(name => [name, genes]));
 
 /** The colors without Cream, with the genes that make them. */
