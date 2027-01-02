@@ -75,6 +75,14 @@
  * breed is never brindle. New contract: extremely rarely it is. Brindle replaces the coat name of a horse that is not white, so
  * on the whole stream every coat and family that is not gray or white is 0.995 of what it was, and no tolerance moves. The
  * forced streams keep Brindle off, as they keep Gray and White off, so their shares stand.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * a new horse has one Cream, W20, Splash 1 or Pearl at most; two are for foals, and the six Seal Brown coats that need two of
+ * Cream or Pearl never roll. New contract: 0.32 percent of new horses have two Creams, 0.1 percent each two of the other
+ * three, and no more horses carry any of them, so every Seal Brown coat rolls and has its own share. The rare and Silver streams
+ * give a tenth of their horses two Creams and a tenth two Pearls; the four rarest coats of the rare stream are one group.
+ * Cr/prl and the other double copies still come only from breeding. Shares worked out from the weights, as above. This
+ * replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -95,8 +103,8 @@ import {
   families,
   genotypeShares,
   flagShares,
+  rareTail,
   sealRolling,
-  sealZero,
   allRollingNames,
 } from './quarabCoatShares.mjs';
 import { shadeTable } from './quarabCoatShades.mjs';
@@ -128,11 +136,11 @@ const streams = {
       G_Gray: gray,
       W_DominantWhite: noWhite,
       Z_Silver: noSilver,
-      Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+      Cr_Cream: { 'n/n': 0.45, 'n/Cr': 0.45, 'Cr/Cr': 0.1 },
       D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
-      Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.5 },
+      Prl_Pearl: { 'n/n': 0.45, 'n/prl': 0.45, 'prl/prl': 0.1 },
       BR1_Brindle1: noBrindle,
     },
   },
@@ -161,11 +169,11 @@ const streams = {
       G_Gray: gray,
       W_DominantWhite: noWhite,
       Z_Silver: { 'Z/n': 1 },
-      Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+      Cr_Cream: { 'n/n': 0.45, 'n/Cr': 0.45, 'Cr/Cr': 0.1 },
       D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
-      Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.5 },
+      Prl_Pearl: { 'n/n': 0.45, 'n/prl': 0.45, 'prl/prl': 0.1 },
       BR1_Brindle1: noBrindle,
     },
   },
@@ -268,15 +276,14 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     }
   });
 
-  it('starts every gene new to the Quarab at 1 in 200 founders (Q-DESK-681 A) and lets the other new pairs come only from breeding', () => {
+  it('starts every gene new to the Quarab at 1 in 200 founders (Q-DESK-681 A), two copies of Cream, W20, Splash and Pearl included, and lets the other new pairs come only from breeding', () => {
     const rareWeights = {
       Ch_Champagne: ['Ch/n'],
-      W_DominantWhite: ['W3/w', 'W10/w', 'W22/w', 'W20/w'],
+      W_DominantWhite: ['W3/w', 'W10/w', 'W22/w'],
       Z_Silver: ['Z/n'],
       O_FrameOvero: ['O/n'],
       SB1_Sabino1: ['SB1/n'],
-      SW_SplashWhite: ['SW1/n', 'SW2/n', 'SW3/n', 'SW6/n'],
-      Prl_Pearl: ['n/prl'],
+      SW_SplashWhite: ['SW2/n', 'SW3/n', 'SW6/n'],
       BR1_Brindle1: ['br1/n'],
     };
     for (const [locus, pairs] of Object.entries(rareWeights)) {
@@ -284,15 +291,23 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
         expect([locus, pair, profile.alleleWeights[locus][pair]]).toEqual([locus, pair, 0.005]);
       }
     }
+    const oneAndTwoCopies = {
+      Cr_Cream: { 'n/n': 0.89, 'n/Cr': 0.1068, 'Cr/Cr': 0.0032 },
+      W_DominantWhite: { 'W20/w': 0.004, 'W20/W20': 0.001 },
+      SW_SplashWhite: { 'SW1/n': 0.004, 'SW1/SW1': 0.001 },
+      Prl_Pearl: { 'n/n': 0.995, 'n/prl': 0.004, 'prl/prl': 0.001 },
+    };
+    for (const [locus, weights] of Object.entries(oneAndTwoCopies)) {
+      for (const [pair, weight] of Object.entries(weights)) {
+        expect([locus, pair, profile.alleleWeights[locus][pair]]).toEqual([locus, pair, weight]);
+      }
+    }
     const breedingOnly = {
-      Cr_Cream: ['Cr/Cr'],
       D_Dun: ['D/D', 'D/nd2'],
       G_Gray: ['G/G'],
       Rn_Roan: ['Rn/Rn'],
       Ch_Champagne: ['Ch/Ch'],
-      W_DominantWhite: ['W20/W20'],
-      SW_SplashWhite: ['SW1/SW1'],
-      Prl_Pearl: ['prl/prl', 'cr/prl'],
+      Prl_Pearl: ['cr/prl'],
     };
     for (const [locus, pairs] of Object.entries(breedingOnly)) {
       for (const pair of pairs) {
@@ -353,15 +368,16 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     }
   });
 
-  it('rolls every coat the rare-gene stream (Cream, Dun, Roan, Champagne, Pearl each half) can name, within 0.15 points', () => {
+  it('rolls every coat the rare-gene stream (Dun, Roan and Champagne on half, Cream and Pearl on more than half, some with two copies) can name, within 0.15 points', () => {
     for (const [name, percent] of rareNames) {
       near(name, shareOf(rare, [name]), percent, rare.rolls, shadeCap);
     }
+    near('the rarest coats together', shareOf(rare, rareTail.names), rareTail.percent, rare.rolls, shadeCap);
     expect([...rare.names.keys()].filter(name => !allRollingNames.includes(name))).toEqual([]);
     expect([...whole.names.keys()].filter(name => name !== 'GREY' && !allRollingNames.includes(name))).toEqual([]);
   });
 
-  it('rolls every coat the Silver stream (every founder carries Silver, the same genes each half) can name, within 0.15 points', () => {
+  it('rolls every coat the Silver stream (every founder carries Silver, the other genes as in the rare-gene stream) can name, within 0.15 points', () => {
     for (const [name, percent] of silverNames) {
       near(name, shareOf(silver, [name]), percent, silver.rolls, shadeCap);
     }
@@ -441,6 +457,13 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
         percent,
         rare.rolls,
       ]),
+      [
+        'rare tail',
+        deviationsInTolerance(rareTail.percent, rare.rolls, shadeCap),
+        shadeCap,
+        rareTail.percent,
+        rare.rolls,
+      ],
       ...silverNames.map(([name, percent]) => [
         `silver ${name}`,
         deviationsInTolerance(percent, silver.rolls, shadeCap),
@@ -462,12 +485,12 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     }
   });
 
-  it('would fail if a new gene weight were halved or doubled: each 0.5 percent weight moves its share by 0.25 or more, far outside its tolerance', () => {
-    for (const [locus, pair, percent] of genotypeShares.filter(([, , p]) => p === 0.5)) {
+  it('would fail if a new gene weight were halved or doubled: each weight of 0.5 percent or less moves its share by half of itself or more, far outside its tolerance', () => {
+    for (const [locus, pair, percent] of genotypeShares.filter(([, , p]) => p > 0 && p <= 0.5)) {
       const tolerance = shareTolerance(percent, whole.rolls, familyCap);
       expect([`${locus} ${pair}`, percent / 2 > tolerance]).toEqual([`${locus} ${pair}`, true]);
     }
-    for (const [name, percent] of rareNames) {
+    for (const [name, percent] of [...rareNames, ['the rarest coats together', rareTail.percent]]) {
       expect([name, percent / 2 > shareTolerance(percent, rare.rolls, shadeCap)]).toEqual([name, true]);
     }
     for (const [name, percent] of silverNames) {
@@ -506,7 +529,7 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', ...sealRolling, ...sealZero]);
+    const checked = new Set(['Seal Brown', ...sealRolling]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
@@ -521,8 +544,4 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
       ).toBeGreaterThan(0);
     },
   );
-
-  it.each(sealZero)('never rolls %s on a founder (it needs a pair that only breeding can give)', name => {
-    expect([name, whole.names.has(name) || rare.names.has(name) || silver.names.has(name)]).toEqual([name, false]);
-  });
 });

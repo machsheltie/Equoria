@@ -208,6 +208,9 @@ const replayedShades = {
 };
 // Equoria-nmnbp (owner rulings Q-DESK-1207 B and Q-DESK-946 C; they authorise changing this test). Old contract: these
 // migrations leave today's brindle gene. New contract: a later migration lets the breed carry it, so these leave it absent.
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// these migrations end at today's Cream, W20, splash and Pearl weights. New contract: a later one sells two copies, so these
+// are the values of their own time.
 const replayed = {
   ...profile,
   allowedAlleles: {
@@ -220,6 +223,17 @@ const replayed = {
     ...profile.alleleWeights,
     A_Agouti: { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 },
     BR1_Brindle1: { 'n/n': 1 },
+    Cr_Cream: { 'n/n': 0.89, 'n/Cr': 0.11, 'Cr/Cr': 0 },
+    W_DominantWhite: { 'w/w': 0.98, 'W3/w': 0.005, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.005, 'W20/W20': 0 },
+    SW_SplashWhite: {
+      'n/n': 0.98,
+      'SW1/n': 0.005,
+      'SW2/n': 0.005,
+      'SW3/n': 0.005,
+      'SW6/n': 0.005,
+      'SW1/SW1': 0,
+    },
+    Prl_Pearl: { 'n/n': 0.995, 'n/prl': 0.005, 'prl/prl': 0, 'cr/prl': 0 },
   },
 };
 
@@ -252,25 +266,29 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
     expect(row.defaultTrait).toBe('Reining');
   });
 
-  it('stores the new genes at 0.005 and leaves markings, modifiers and ratings alone', () => {
+  it('stores the new genes at 0.005, two copies included, and leaves markings, modifiers and ratings alone', () => {
     const { alleleWeights, allowedAlleles, disallowedCombinations, markingBias } = row.breedGeneticProfile;
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one
+    // copy only in a new horse. New contract: some carriers have two; no more horses carry the gene.
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.89, 'n/Cr': 0.1068, 'Cr/Cr': 0.0032 });
+    expect(alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.995, 'n/prl': 0.004, 'prl/prl': 0.001, 'cr/prl': 0 });
     expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.005, 'Ch/Ch': 0 });
     expect(alleleWeights.W_DominantWhite).toEqual({
       'w/w': 0.98,
       'W3/w': 0.005,
       'W10/w': 0.005,
       'W22/w': 0.005,
-      'W20/w': 0.005,
-      'W20/W20': 0,
+      'W20/w': 0.004,
+      'W20/W20': 0.001,
     });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(alleleWeights.SW_SplashWhite).toEqual({
       'n/n': 0.98,
-      'SW1/n': 0.005,
+      'SW1/n': 0.004,
       'SW2/n': 0.005,
       'SW3/n': 0.005,
       'SW6/n': 0.005,
-      'SW1/SW1': 0,
+      'SW1/SW1': 0.001,
     });
     expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
     expect(allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
@@ -282,7 +300,7 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
     expect(row.breedGeneticProfile.booleanModifiersPrevalence.sooty).toBe(0.12);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its own time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
