@@ -54,11 +54,14 @@
   }
 }
 
+/* The button, or "Your vote", stands at the end of the line. Where the name would
+   be left too little room (a phone, two columns, large text) it takes its own
+   row. The sizes are in rem, so larger text wraps sooner. */
 .hall-ballot__line {
-  display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--horse-page-groove);
   box-shadow: 0 1px 0 var(--horse-page-ridge);
@@ -66,6 +69,7 @@
 
 /* The box has its size before the picture comes. */
 .hall-ballot__picture {
+  flex: none;
   width: 2.75rem;
   height: 2.75rem;
   overflow: hidden;
@@ -77,13 +81,27 @@
   object-position: center;
 }
 
+.hall-ballot__horse {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
 .hall-ballot__details {
   margin: 0;
+}
+
+/* One width for both, so a line keeps its shape when the vote is cast. */
+.hall-ballot__line > .horse-page-button,
+.hall-ballot__mine {
+  min-width: min(7rem, 100%);
+  margin-left: auto;
 }
 
 .hall-ballot__mine {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
   min-height: var(--touch-target-min);
   color: var(--gold-light);
   font-weight: 600;
@@ -91,9 +109,10 @@
 }
 
 /* The gilt star beside it says nothing of its own. */
-.hall-ballot__mine::before {
-  margin-right: var(--space-1);
-  content: '★' / '';
+.hall-ballot__mine svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .hall-ballot__mine:focus-visible {

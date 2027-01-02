@@ -15,7 +15,7 @@ import type { HallOfFameNominee, HallOfFameRound } from '@/lib/api/hallOfFame';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/horsePage.css';
 import './hallBallot.css';
-import { HallPortrait } from './HallPortrait';
+import { GiltStar, HallPortrait } from './HallPortrait';
 import { horseLine, voteEndLine } from './hallWords';
 
 interface HallBallotProps {
@@ -27,6 +27,8 @@ interface HallBallotProps {
 interface Pressed {
   roundId: number;
   candidateId: number;
+  /** An earlier press in this round ended unknown: it may have counted. */
+  mayHaveCounted: boolean;
 }
 
 /** These answers say for certain that the vote was not taken. */
@@ -44,11 +46,13 @@ function inOrder(rounds: readonly HallOfFameRound[]): HallOfFameRound[] {
 
 export function HallBallot({ crestFor }: HallBallotProps) {
   const hall = useHallOfFame();
-  const vote = useHallOfFameVote();
+  const vote = useHallOfFameVote({ forBallot: true });
   const [pressed, setPressed] = useState<Pressed | null>(null);
   const yourVote = useRef<HTMLSpanElement>(null);
   // The pressed button, until focus has followed its vote or the player has left it.
   const focusFrom = useRef<HTMLButtonElement | null>(null);
+  // Rounds with a press nothing has answered for certain.
+  const unsureRounds = useRef(new Set<number>());
 
   const rounds = inOrder(hall.data?.rounds ?? []);
   const pressedRound = rounds.find((round) => round.roundId === pressed?.roundId);
@@ -66,32 +70,45 @@ export function HallBallot({ crestFor }: HallBallotProps) {
 
   if (!hall.data) return null;
 
+  // A vote that did count is never called "not counted" (design review point 3):
+  // those words need a certain refusal with no unknown press before it, or a read
+  // of the Hall after the failure that still holds the round.
+  let refusal: string | null = null;
+  let surelyNot = false;
+  if (vote.isError && pressed && !counted) {
+    const status = vote.error.statusCode;
+    const readBack = !hall.isError && pressedRound !== undefined;
+    surelyNot = readBack || (certainRefusals.includes(status) && !pressed.mayHaveCounted);
+    // A 400 is a vote that has closed. Its usual words ask the player to check
+    // fields, and there are none.
+    const reason = status === 400 ? null : userMessageFor(vote.error).message;
+    refusal = surelyNot
+      ? ['Your vote was not counted.', reason].filter(Boolean).join(' ')
+      : (reason ?? "That didn't work.");
+  }
+
   const press = (roundId: number, candidateId: number, button: HTMLButtonElement) => {
     if (vote.isPending) return;
+    // The last press has its answer by now: remember a round it left unknown.
+    if (refusal && pressed) {
+      if (surelyNot) unsureRounds.current.delete(pressed.roundId);
+      else unsureRounds.current.add(pressed.roundId);
+    }
     focusFrom.current = button;
-    setPressed({ roundId, candidateId });
+    setPressed({ roundId, candidateId, mayHaveCounted: unsureRounds.current.has(roundId) });
     vote.mutate(candidateId);
   };
 
   const leave = (event: FocusEvent<HTMLButtonElement>) => {
     const button = event.currentTarget;
-    // A browser may also blur a button as it is taken off the page; only a button
-    // still there afterwards was left by the player.
+    // Looked at once the blur is over. A button taken off the page was not left by
+    // the player, and neither was one that is still the focused element: that blur
+    // is the player switching window.
     queueMicrotask(() => {
-      if (button.isConnected && focusFrom.current === button) focusFrom.current = null;
+      const left = button.isConnected && document.activeElement !== button;
+      if (left && focusFrom.current === button) focusFrom.current = null;
     });
   };
-
-  // A vote that did count is never called "not counted" (design review point 3):
-  // those words need a certain refusal, or a read of the Hall after the failure.
-  let refusal: string | null = null;
-  if (vote.isError && !counted) {
-    const reason = userMessageFor(vote.error).message;
-    // After any other failure the read must be fresh and still hold the round.
-    const readBack = !hall.isError && pressedRound !== undefined;
-    const known = certainRefusals.includes(vote.error.statusCode) || readBack;
-    refusal = known ? `Your vote was not counted. ${reason}` : reason;
-  }
   const notice = refusal && (
     <p className="horse-page-notice horse-page-notice--danger hall-ballot__notice" role="alert">
       {refusal}
@@ -152,6 +169,7 @@ export function HallBallot({ crestFor }: HallBallotProps) {
                             tabIndex={-1}
                             ref={isPressed ? yourVote : undefined}
                           >
+                            <GiltStar />
                             Your vote
                           </span>
                         ) : (

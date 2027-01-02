@@ -40,7 +40,7 @@ export function HallPortrait({ picture, lazy = false }: HallPortraitProps) {
 }
 
 /** Eight points, each cut with a lit side and a shaded one. */
-function GiltStar() {
+export function GiltStar() {
   return (
     <svg viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">
       {[45, 135, 225, 315].map((turn) => (
