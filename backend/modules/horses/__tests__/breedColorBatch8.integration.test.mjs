@@ -75,6 +75,18 @@ const newShadeTables = {
     'Snowdrop Smoky Black',
   ],
 };
+// Equoria-m17cc (owner ruling Q-DESK-969 A, 2026-12-21; it authorizes changing this test). Old contract: the Gypsy horse has no
+// Pearl, so these ten are all its Snowdrop tables. New contract: a later migration gave it Pearl, and Snowdrop with two Pearls
+// has a table for each base.
+const addedLater = {
+  'Gypsy horse': [
+    'Snowdrop Chestnut Pearl',
+    'Snowdrop Bay Pearl',
+    'Snowdrop Wild Bay Pearl',
+    'Snowdrop Seal Pearl',
+    'Snowdrop Black Pearl',
+  ],
+};
 
 // New contract, typed: the values the rulings approved.
 const approved = {
@@ -176,12 +188,13 @@ describe('breed color batch 8 in the real database', () => {
   it.each(Object.entries(newShadeTables))('%s: every new shade table holds the ruled shares', (breed, colors) => {
     const { shadeBias } = rows.find(({ name }) => name === breed).breedGeneticProfile;
     const word = colors[0].split(' ')[0];
+    const all = [...colors, ...(addedLater[breed] ?? [])];
     expect(
       Object.keys(shadeBias)
         .filter(color => color.startsWith(word))
         .sort(),
-    ).toEqual([...colors].sort());
-    for (const color of colors) {
+    ).toEqual([...all].sort());
+    for (const color of all) {
       expect([color, shadeBias[color]]).toEqual([color, { light: 0.3, standard: 0.4, dark: 0.3 }]);
     }
   });
