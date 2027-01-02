@@ -303,6 +303,36 @@ describe('who is told', () => {
   }, 60000);
 });
 
+describe('a player or horse that stays busy', () => {
+  it.each([
+    [
+      'player',
+      ({ owner }) =>
+        tx =>
+          tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${owner.id} FOR UPDATE`,
+    ],
+    ['horse', ({ horse }) => horseRowLock(horse.id)],
+  ])(
+    '%s: does not hold up the others, and is told by the next run',
+    async (_what, lockOf) => {
+      const [busy, next] = [await stable(points(300)), await stable(points(300))];
+      const barrier = await holdLock(barrierClient, lockOf(busy));
+      try {
+        const { ownersTold, failed } = await tell(busy.horse, next.horse);
+        expect(ownersTold).toBe(1);
+        expect(failed.map(({ horseId }) => horseId)).toEqual([busy.horse.id]);
+        expect(await noticesOf(next.owner)).toHaveLength(1);
+      } finally {
+        await barrier.release();
+      }
+      expect(await untoldOf(busy.horse)).toHaveLength(2);
+      expect(await tell(busy.horse, next.horse)).toEqual(told(1));
+      expect(await noticesOf(busy.owner)).toEqual([notice(busy.horse, 'recognized')]);
+    },
+    60000,
+  );
+});
+
 describe('the nightly job', () => {
   /** Cancel the one session queued behind the barrier, as a dropped connection would end it. */
   async function cancelWaiting(barrier) {

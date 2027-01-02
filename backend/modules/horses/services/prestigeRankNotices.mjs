@@ -32,9 +32,13 @@ function highestOf(ranks) {
  * first without a lock, and again once the horse is held: a horse sold in between is left
  * unmarked for the next run.
  *
+ * A lock that is not free within ten seconds fails the horse, which the next run tells: one busy
+ * row must not hold up the nightly job.
+ *
  * @returns {Promise<{ userId: string, payload: object }|null>} the notice written, or null
  */
 async function tellOfHorseTx(tx, horseId) {
+  await tx.$executeRaw`SET LOCAL lock_timeout = '10s'`;
   const before = await tx.horse.findUnique({ where: { id: horseId }, select: { userId: true } });
   if (before?.userId) {
     // As strong as the notice's own link to the player needs, and no stronger.
