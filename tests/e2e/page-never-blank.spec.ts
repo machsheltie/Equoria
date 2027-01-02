@@ -32,6 +32,9 @@ const pageCode = /\/src\/pages\/stable\/StablePage\.tsx/;
 /** The game's first file: without it nothing of the game runs. */
 const gameStart = /\/src\/main\.tsx/;
 
+/** A page she opens from the menu, and another one. */
+const inventoryCode = /\/src\/pages\/InventoryPage\.tsx/;
+
 const words = (page: Page) => page.getByText('This page is taking too long');
 const stableCard = (page: Page) => page.locator('.stable-card');
 /** Longer than the game waits before it says a page is slow. */
@@ -243,6 +246,87 @@ test('a game that never starts still says so, and Try Again starts it', async ({
   // Gone with the game's start, also once its time has passed.
   await page.waitForTimeout(16_000);
   await expect(words(page)).toHaveCount(0);
+});
+
+/* A link pressed inside the running game (Equoria-sne4j). */
+
+/** The open stable page, and the inventory pressed in the menu while its code hangs. */
+async function pressHangingLink(page: Page) {
+  await stablePageApp(page, answers());
+  const code = await hold(page, inventoryCode);
+  await page.goto('/');
+  await expect(stableCard(page)).toBeVisible(longWait);
+  await pressMenuLink(page, 'Inventory');
+  await expect.poll(code.count).toBe(1);
+  await expect(page).toHaveURL(/\/inventory$/);
+  const pressed = await page.evaluate(() => performance.now());
+  return { code, since: () => page.evaluate((then) => performance.now() - then, pressed) };
+}
+
+async function pressMenuLink(page: Page, name: string) {
+  const menu = await openRealm(page.getByTestId('bottom-nav'), 'home');
+  await menu.getByRole('link', { name, exact: true }).click();
+  await expect(menu).toBeHidden();
+}
+
+const pageTitle = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 1, name, exact: true });
+
+test('a pressed link whose page never comes says so after 15 seconds, and Try Again opens that page', async ({
+  page,
+}) => {
+  const { code, since } = await pressHangingLink(page);
+  await page.waitForTimeout(12_000);
+  // Until then the page she was on stays, and can be used.
+  await expect(stableCard(page)).toBeVisible();
+  await expect(words(page)).toHaveCount(0);
+  await expectSlowCard(page);
+  const waited = await since();
+  expect(waited).toBeGreaterThan(14_000);
+  expect(waited).toBeLessThan(20_000);
+  // In place of the old page, not over it.
+  await expect(stableCard(page)).toHaveCount(0);
+  await expect(page.getByTestId('bottom-nav')).toHaveCount(0);
+  await expect(words(page)).toBeFocused();
+  code.stop();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(pageTitle(page, 'Inventory')).toBeVisible(longWait);
+  await expect(words(page)).toHaveCount(0);
+});
+
+test('a pressed link whose page is only slow: it arrives by itself after the card', async ({
+  page,
+}) => {
+  const { code } = await pressHangingLink(page);
+  await expect(words(page)).toBeVisible(longWait);
+  await code.release();
+  await expect(pageTitle(page, 'Inventory')).toBeVisible(longWait);
+  await expect(words(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(stableCard(page)).toBeVisible(longWait);
+});
+
+test('a pressed link that hangs, then another one that works: no card', async ({ page }) => {
+  await pressHangingLink(page);
+  await page.waitForTimeout(3_000);
+  await pressMenuLink(page, 'Staff');
+  await expect(pageTitle(page, 'Staff')).toBeVisible(longWait);
+  await page.waitForTimeout(15_000);
+  await expect(words(page)).toHaveCount(0);
+  await expect(pageTitle(page, 'Staff')).toBeVisible();
+});
+
+test('a pressed link that hangs, then Back: she stays where she is and no card comes', async ({
+  page,
+}) => {
+  await pressHangingLink(page);
+  await page.waitForTimeout(3_000);
+  await page.goBack();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.waitForTimeout(15_000);
+  await expect(words(page)).toHaveCount(0);
+  await expect(stableCard(page)).toBeVisible();
 });
 
 test('a page hidden for another player, left waiting, offers Try Again and stays hidden', async ({

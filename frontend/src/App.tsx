@@ -3,7 +3,7 @@ import { GameTooltipProvider as TooltipProvider } from '@/components/ui/game';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createAppQueryClient } from './lib/queryClient';
 import { loadHorseDetailPage } from './lib/preloadPage';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
+import { Routes, Route, Navigate } from 'react-router';
 import { navItems } from './nav-items';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from '@/components/auth';
@@ -13,11 +13,11 @@ import { KeptPageCheck } from '@/components/auth/KeptPageCheck';
 import { SignOutGate } from '@/components/auth/SignOutGate';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import AppCrashFallback from '@/components/layout/AppCrashFallback';
-import GallopingLoader from '@/components/ui/GallopingLoader';
 import { RewardToastProvider } from '@/components/feedback';
 import { CelestialThemeProvider } from '@/components/theme/CelestialThemeProvider';
 import { DisplayPreferencesApplier } from '@/components/layout/DisplayPreferencesApplier';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import { GamePages, GameRouter } from '@/components/layout/GameRouter';
 // Eager, not lazy: a Suspense fallback here would tell /steward apart from an
 // unknown address (STAFF-CR-17).
 import StewardGate from '@/components/staff/StewardGate';
@@ -76,7 +76,7 @@ const App = () => (
             {/* RewardToast trigger layer — meaningful-progress toasts queued
               globally (Equoria-vcar, Spec 11.3.10). */}
             <RewardToastProvider>
-              <BrowserRouter>
+              <GameRouter>
                 {/* Back to a page the browser kept: only for its own player (Equoria-qzsgh) */}
                 <KeptPageCheck />
                 {/* Applies body.celestial class — Celestial Night is the only look */}
@@ -113,7 +113,7 @@ const App = () => (
                 {/* EmailVerificationGuard (Equoria-voasj): no play until the email is confirmed. */}
                 <EmailVerificationGuard>
                   <OnboardingGuard>
-                    <Suspense fallback={<GallopingLoader />}>
+                    <GamePages>
                       <Routes>
                         {/* Equoria-bvddn.36: requires auth (no DashboardLayout nav shell) —
                       a logged-out visitor must not be able to walk the wizard and
@@ -185,10 +185,10 @@ const App = () => (
                         {/* Any other address: the one not-found behaviour. */}
                         <Route path="*" element={<NotFoundPage />} />
                       </Routes>
-                    </Suspense>
+                    </GamePages>
                   </OnboardingGuard>
                 </EmailVerificationGuard>
-              </BrowserRouter>
+              </GameRouter>
             </RewardToastProvider>
           </TooltipProvider>
         </AuthProvider>
