@@ -73,6 +73,21 @@ async function expectRecounted(subjects, remove) {
   expect(await stored(subjects)).toEqual(right);
 }
 
+/** Runs `work` while a second connection holds the horse's row, as a settlement would. */
+async function whileHorseIsHeld(horse, work) {
+  const client = createBarrierClient();
+  try {
+    const holder = await openRowLockBarrier(client, horseRowLock(horse.id));
+    try {
+      await work();
+    } finally {
+      await holder.release();
+    }
+  } finally {
+    await client.$disconnect();
+  }
+}
+
 describe('deleting results', () => {
   it('the fixture purge: a player who entered a deleted horse before its sale is counted again', async () => {
     const [kept, leaked] = [await fx.makeEntrant(), await fx.makeEntrant()];
@@ -86,21 +101,35 @@ describe('deleting results', () => {
     const [kept, leaked] = [await fx.makeEntrant(), await fx.makeEntrant()];
     await makeResult(kept.owner, leaked.horse);
     await makeResult(kept.owner, kept.horse);
-    const client = createBarrierClient();
-    try {
-      const holder = await openRowLockBarrier(client, horseRowLock(kept.horse.id));
-      try {
-        await expect(executeScopedPurge([leaked.owner.id], [leaked.horse.id])).rejects.toThrow(
-          /is in use this moment\. Nothing was deleted/,
-        );
-      } finally {
-        await holder.release();
-      }
-    } finally {
-      await client.$disconnect();
-    }
+    // The recount reads only what the totals hold, so only then does it need the other horse.
+    await foldCareerTotals();
+    const subjects = { playerIds: [kept.owner.id], horseIds: [kept.horse.id, leaked.horse.id] };
+    const before = await stored(subjects);
+    expect(before.players).toEqual([{ id: kept.owner.id, wins: 2, shows: 2 }]);
+    await whileHorseIsHeld(kept.horse, () =>
+      expect(executeScopedPurge([leaked.owner.id], [leaked.horse.id])).rejects.toThrow(
+        /is in use this moment\. Nothing was deleted/,
+      ),
+    );
     expect(await prisma.horse.count({ where: { id: leaked.horse.id } })).toBe(1);
     expect(await prisma.user.count({ where: { id: leaked.owner.id } })).toBe(1);
+    expect(await stored(subjects)).toEqual(before);
+  }, 60_000);
+
+  it('the fixture purge leaves results no fold has added to the next fold, also when their horse is in use', async () => {
+    const [kept, leaked] = [await fx.makeEntrant(), await fx.makeEntrant()];
+    await foldCareerTotals();
+    await makeResult(kept.owner, leaked.horse);
+    await makeResult(kept.owner, kept.horse);
+    const subjects = { playerIds: [kept.owner.id], horseIds: [kept.horse.id, leaked.horse.id] };
+    const nothing = { players: [], horses: [], prizes: [] };
+    expect(await stored(subjects)).toEqual(nothing);
+    await whileHorseIsHeld(kept.horse, () => executeScopedPurge([leaked.owner.id], [leaked.horse.id]));
+    expect(await stored(subjects)).toEqual(nothing);
+    await foldCareerTotals();
+    const right = await countedInFull(subjects);
+    expect(right.players).toEqual([{ id: kept.owner.id, wins: 1, shows: 1 }]);
+    expect(await stored(subjects)).toEqual(right);
   }, 60_000);
 
   it('the performance seed: a player and horse that entered a deleted show are counted again', async () => {
