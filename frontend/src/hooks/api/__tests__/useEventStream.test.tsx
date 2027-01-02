@@ -210,6 +210,8 @@ describe('useEventStream', () => {
       'friendAccepted',
       // Equoria-4m2ca.2: themeReminder tells the Head Admin that next month has no published theme.
       'themeReminder',
+      // Equoria-bh5ex: prestigeRankNotices tells the owner of a horse's new Prestige rank.
+      'prestigeRankReached',
     ]);
   });
 
