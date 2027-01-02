@@ -47,6 +47,13 @@ export interface HorseHallOfFameStatus {
   inducted: boolean;
 }
 
+/** The vote as the server recorded it. */
+export interface HallOfFameVoteRecord {
+  id: number;
+  roundId: number;
+  candidateId: number;
+}
+
 export const hallOfFameApi = {
   get: () => apiClient.get<HallOfFameData>('/api/v1/hall-of-fame'),
   horseStatus: (horseId: number) =>
@@ -56,8 +63,5 @@ export const hallOfFameApi = {
       horseId,
     }),
   vote: (candidateId: number) =>
-    apiClient.post<{ id: number; roundId: number; candidateId: number }>(
-      '/api/v1/hall-of-fame/votes',
-      { candidateId }
-    ),
+    apiClient.post<HallOfFameVoteRecord>('/api/v1/hall-of-fame/votes', { candidateId }),
 };
