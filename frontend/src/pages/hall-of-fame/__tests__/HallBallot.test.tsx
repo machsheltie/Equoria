@@ -4,10 +4,10 @@
  * Real board + real hooks + real apiClient + real query cache; MSW only at the
  * HTTP boundary.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from '@/test/utils';
 import { server } from '@/test/msw/server';
@@ -78,6 +78,15 @@ function refused(status: number, code: string) {
 
 function onVote(answer: () => Response | Promise<Response>) {
   server.use(http.post(`${path}/votes`, answer));
+}
+
+/** An answer the test sends when it is ready. */
+function heldBack() {
+  let send: () => void = () => {};
+  const sent = new Promise<void>((resolve) => {
+    send = resolve;
+  });
+  return { sent, send: () => send() };
 }
 
 function renderBallot() {
@@ -336,5 +345,166 @@ describe('HallBallot', () => {
       '/horses/501'
     );
     expect(screen.getByTestId('hof-nominee-501')).toHaveTextContent('Friesian · owned by june');
+  });
+
+  it('says only "not counted" of a closed vote: there are no fields to check', async () => {
+    const held = serveHall([round()]);
+    onVote(() => {
+      held.rounds = [];
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Your vote was not counted.');
+  });
+
+  it('does not say not counted to a second press when the first may have counted', async () => {
+    const held = serveHall([round()]);
+    let presses = 0;
+    onVote(() => {
+      presses += 1;
+      if (presses === 1) {
+        // The first press counted; its answer and the read after it were lost.
+        held.failReads = true;
+        return HttpResponse.error();
+      }
+      // The second comes after midnight: the server checks "closed" first.
+      held.failReads = false;
+      held.rounds = [];
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+    await screen.findByRole('alert');
+    await user.click(await voteFor('Old Lantern'));
+
+    expect(await screen.findByText(/No horses are up for a vote this week\./)).toBeInTheDocument();
+    expect(screen.getByRole('alert').textContent).toBe("That didn't work.");
+    expect(screen.queryByText(/not counted/i)).toBeNull();
+  });
+
+  it('remembers a lost answer for its own round only', async () => {
+    const held = serveHall([
+      round(),
+      round({ roundId: 10, endsAt: '2026-11-15T05:00:00.000Z', nominees: [nominee(3, 'Reed')] }),
+    ]);
+    let presses = 0;
+    onVote(() => {
+      presses += 1;
+      if (presses === 1) {
+        held.failReads = true;
+        return HttpResponse.error();
+      }
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+    await screen.findByRole('alert');
+    await user.click(await voteFor('Reed'));
+
+    expect(await inRound(10).findByRole('alert')).toHaveTextContent('Your vote was not counted.');
+  });
+
+  it('answers an offline press with the reason instead of waiting to be online', async () => {
+    const held = serveHall([round()]);
+    onVote(() => HttpResponse.error());
+    const user = userEvent.setup();
+    renderBallot();
+    const button = await voteFor('Old Lantern');
+
+    held.failReads = true;
+    onlineManager.setOnline(false);
+    try {
+      await user.click(button);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the stable.");
+      expect(button).not.toHaveAttribute('aria-busy');
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('keeps following the vote when the player switches window while it is on its way', async () => {
+    const held = serveHall([round()]);
+    const answer = heldBack();
+    onVote(async () => {
+      await answer.sent;
+      record(held, 9, 1);
+      return accepted(9, 1);
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    const button = await voteFor('Old Lantern');
+    await user.click(button);
+    // Another window takes over: the button hears a blur, yet stays the page's focused element.
+    fireEvent.focusOut(button);
+    await Promise.resolve();
+    expect(button).toHaveFocus();
+    answer.send();
+
+    const mine = await inRound(9).findByText('Your vote');
+    await waitFor(() => expect(mine).toHaveFocus());
+  });
+
+  it('does not pull focus back after the player let go of the button', async () => {
+    const held = serveHall([round()]);
+    const answer = heldBack();
+    onVote(async () => {
+      await answer.sent;
+      record(held, 9, 1);
+      return accepted(9, 1);
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    const button = await voteFor('Old Lantern');
+    await user.click(button);
+    button.blur();
+    await Promise.resolve();
+    answer.send();
+
+    expect(await inRound(9).findByText('Your vote')).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('sends one vote when the busy button is pressed again', async () => {
+    const held = serveHall([round()]);
+    const answer = heldBack();
+    let presses = 0;
+    onVote(async () => {
+      presses += 1;
+      await answer.sent;
+      record(held, 9, 1);
+      return accepted(9, 1);
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    const button = await voteFor('Old Lantern');
+    await user.click(button);
+    await waitFor(() => expect(presses).toBe(1));
+    await user.click(button);
+    await user.keyboard('{Enter}');
+    answer.send();
+
+    expect(await inRound(9).findByText('Your vote')).toBeInTheDocument();
+    expect(presses).toBe(1);
+  });
+
+  it('draws the star beside "Your vote", so no outside font has to hold it', async () => {
+    serveHall([round({ myVoteCandidateId: 1 })]);
+    renderBallot();
+
+    const mine = await screen.findByText('Your vote');
+    expect(mine.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });
