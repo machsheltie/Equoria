@@ -179,21 +179,18 @@ const lockedTargetRow = {
 };
 
 /**
- * The horse, show or forum post a ticket names. Its ID is a positive integer
- * written plainly; anything else, and any ID with no row, is the same
- * noTarget, so the answer never says which.
+ * The horse, show or forum post a ticket names, as the query that locks and
+ * reads its row. Its ID is a positive integer written plainly; anything else
+ * is null here, before any account is locked (Equoria-qtkfo), and gets the
+ * same noTarget as an ID with no row, so the answer never says which.
  */
-async function resolveTarget(tx, targetType, targetId) {
+function targetQuery(targetType, targetId) {
   const lockRow = lockedTargetRow[targetType];
   if (!lockRow) {
     throw new Error(`[staff] unknown ticket target type: ${targetType}`);
   }
   const id = parseTicketId(targetId);
-  if (id === null) {
-    return noTarget;
-  }
-  const [row] = await lockRow(tx, id);
-  return row ? { id: String(row.id) } : noTarget;
+  return id === null ? null : tx => lockRow(tx, id);
 }
 
 /** Attach each user-targeted ticket's current username in one query. */
@@ -213,18 +210,22 @@ async function withTargetUsernames(tickets) {
 
 export async function fileTicket(staff, { targetType, targetId, targetUsername, category, note }) {
   const notes = [];
+  const isPlayer = targetType === 'user';
+  const readTarget = isPlayer ? null : targetQuery(targetType, targetId);
+  if (!isPlayer && !readTarget) {
+    return noTarget;
+  }
   const transaction = prisma.$transaction(async tx => {
-    const isPlayer = targetType === 'user';
     const player = isPlayer ? await findPlayer(tx, { targetId, targetUsername }) : null;
     if (player?.error) {
       return player;
     }
     const accounts = await lockTicketAccounts(tx, isPlayer ? [staff.id, player.id] : [staff.id]);
-    const target = player ?? (await resolveTarget(tx, targetType, targetId));
-    if (target.error) {
-      return target;
+    const target = player ?? (await readTarget(tx))[0];
+    if (!target) {
+      return noTarget;
     }
-    const resolvedId = target.id;
+    const resolvedId = String(target.id);
     const refused = isPlayer ? playerRefusal(staff, accounts.byId(resolvedId)) : null;
     if (refused) {
       return refused;
