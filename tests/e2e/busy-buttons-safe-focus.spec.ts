@@ -287,7 +287,7 @@ for (const [kind, word] of [
     line.release();
     await expect(rows).toHaveCount(1);
     await restsHere(rows.first(), 'focus on the next row');
-    await expect.soft(rows.first()).toHaveAccessibleName(new RegExp(`^${staying}\\s*${word}$`));
+    await expect.soft(rows.first()).toHaveAccessibleName(new RegExp(`^${staying}\\s+${word}$`));
 
     await pressAgain(page);
     expect(line.sent).toBe(1);
