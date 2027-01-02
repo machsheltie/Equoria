@@ -5,7 +5,8 @@
  * Composition: an announcer title standing alone over the scene, then one calm
  * reading surface (the existing .glass-panel material) holding the chapters as
  * open type. Phone first: one column, the chapter index folded into a single
- * disclosure; from 1024px the index sits beside the text and stays in view.
+ * disclosure; from 1024px the index sits beside the text and stays in view,
+ * unless the player's text is so large that the screen is under 40em wide.
  */
 
 .guide {
@@ -44,7 +45,8 @@
   margin: 0 auto;
 }
 
-@media (min-width: 1024px) {
+/* The same query as GuidePage's isWide (Equoria-nlis1). */
+@media (min-width: 1024px) and (min-width: 40em) {
   .guide__body {
     grid-template-columns: 15rem minmax(0, 1fr);
     gap: var(--space-6);
@@ -184,6 +186,8 @@
   color: var(--text-primary);
   font-size: var(--text-h2);
   line-height: 1.2;
+  /* A long word at a large text size breaks instead of widening the page. */
+  overflow-wrap: break-word;
 }
 
 .guide-section__title:focus-visible {

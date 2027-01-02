@@ -120,7 +120,15 @@ async function sideways(page: Page) {
   return page.evaluate(() => {
     const { clientWidth, scrollWidth } = document.documentElement;
     if (scrollWidth <= clientWidth) return [];
-    const past = (element: Element) => element.getBoundingClientRect().right > clientWidth + 1;
+    // Where an element's box or its spilling words end; what a scroll box holds does not count.
+    const past = (element: Element) => {
+      for (let holder = element.parentElement; holder; holder = holder.parentElement) {
+        if (getComputedStyle(holder).overflowX !== 'visible') return false;
+      }
+      const box = element.getBoundingClientRect();
+      const spills = getComputedStyle(element).overflowX === 'visible' ? element.scrollWidth : 0;
+      return Math.max(box.right, box.left + spills) > clientWidth + 1;
+    };
     return [
       `the page is ${scrollWidth - clientWidth} px wider than the screen`,
       ...[...document.body.querySelectorAll('*')]
@@ -145,4 +153,11 @@ for (const [name, url, ready] of [
       expect(await sideways(page)).toEqual([]);
     });
   }
+}
+
+for (const width of [768, 1024]) {
+  test(`the Guide's chapter titles read whole at ${width} px with 32 px text`, async ({ page }) => {
+    await open(page, '/guide', width, '.guide-section h2');
+    expect(await misfits(page, '.guide-section__title', '.guide-section__header')).toEqual([]);
+  });
 }

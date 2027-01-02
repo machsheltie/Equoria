@@ -222,7 +222,7 @@ export default function GuidePage() {
   // `key` changes on every navigation, so choosing the chapter already in the URL still scrolls.
   const { hash, key } = useLocation();
   const [arrivalKey] = useState(key);
-  const isWide = useMediaQuery('(min-width: 1024px)');
+  const isWide = useMediaQuery('(min-width: 1024px) and (min-width: 40em)');
 
   // Land on the chapter named by the URL hash and give its heading focus.
   useEffect(() => {

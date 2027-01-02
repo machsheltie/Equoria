@@ -37,6 +37,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { useVetServices, useVetHorses, useBookVetAppointment, vetKeys } from '@/hooks/api/useVet';
 import type { VetAppointmentResult, VetHorse, VetService } from '@/hooks/api/useVet';
 import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
+import '@/styles/vet.css';
 
 /** Why a horse is greyed out for a service, or undefined when it can take it. */
 function unavailableReason(service: VetService, horse: VetHorse): string | undefined {
@@ -191,10 +192,7 @@ const VeterinarianPage: React.FC = () => {
     }
 
     return (
-      <div
-        data-testid="vet-services"
-        className="flex flex-col md:flex-row md:justify-center md:items-start gap-8"
-      >
+      <div data-testid="vet-services" className="vet-services">
         {services.data.map((service) => {
           const options: ServiceHorseOption[] = vetHorses.map((horse) => ({
             id: horse.id,
