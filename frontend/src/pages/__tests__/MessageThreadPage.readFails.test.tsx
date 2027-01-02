@@ -422,6 +422,117 @@ describe('MessageThreadPage: a read again that fails, and a thread that is gone'
     await placeOn(11);
   });
 
+  const hidden = () => HttpResponse.json({ threadHidden: true });
+  const hiddenNote = () => screen.queryByTestId('hidden-thread-note');
+
+  it('says a hidden thread may have changed when the read again fails, and opens it at Try Again', async () => {
+    instead = hidden;
+    const queryClient = open();
+    await waitFor(() => expect(hiddenNote()).toBeInTheDocument());
+    expect(outOfDate()).toBeNull();
+    instead = broken;
+    await readAgain(queryClient);
+    await isOutOfDate();
+    expect(hiddenNote()).toBeInTheDocument();
+    instead = hidden;
+    await pressByKeyboard(tryAgain());
+    await waitFor(() => expect(outOfDate()).toBeNull());
+    await waitFor(() => expect(hiddenNote()).toHaveFocus());
+    instead = broken;
+    await readAgain(queryClient);
+    await isOutOfDate();
+    instead = () => undefined;
+    await pressByKeyboard(tryAgain());
+    await shows(1, 2, 3);
+    await waitFor(() => expect(outOfDate()).toBeNull());
+    expect(hiddenNote()).toBeNull();
+    await placeOn(1);
+  });
+
+  it('finishes a second read that begins while more replies wait for the first', async () => {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    /** The posts each read from the start brings; the later one takes longer. */
+    const reads = [
+      [2, 3, 4],
+      [4, 5, 6],
+    ];
+    instead = async (query) => {
+      if (query.has('cursor')) return undefined;
+      const shown = reads.shift()!;
+      await delay(reads.length > 0 ? 100 : 250);
+      return answerOf(shown);
+    };
+    const again = () => queryClient.invalidateQueries({ queryKey: ['forum', 'thread', 7] });
+    act(() => void again());
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await pressByKeyboard(more());
+    act(() => void again());
+    await waitFor(() => expect(reads).toHaveLength(0));
+    expect(more()).toHaveAttribute('aria-busy', 'true');
+    await shows(4, 5, 6, 7, 8, 9);
+  });
+
+  function openInBrowser() {
+    window.history.pushState(null, '', '/message-board/7');
+    return within7(
+      (routes) => (
+        <BrowserRouter>
+          <Routes>{routes}</Routes>
+        </BrowserRouter>
+      ),
+      'user'
+    ).queryClient;
+  }
+
+  it('reads old posts again for a player who comes back, also after more replies loaded', async () => {
+    const queryClient = openInBrowser();
+    await shows(1, 2, 3);
+    instead = broken;
+    await readAgain(queryClient);
+    await isOutOfDate();
+    instead = () => undefined;
+    await pressByKeyboard(more());
+    await shows(1, 2, 3, 4, 5, 6);
+    await pressByKeyboard(toNewest());
+    await shows(8, 9, 10);
+    stored = stored.filter((id) => id !== 2);
+    act(() => window.history.back());
+    await shows(1, 3, 4, 5, 6, 7);
+  });
+
+  it('stays where the player went after a reply whose read failed', async () => {
+    open('?post=5');
+    await shows(5, 6, 7);
+    instead = broken;
+    await sendReply();
+    await isOutOfDate();
+    instead = () => undefined;
+    await pressByKeyboard(screen.getByRole('link', { name: 'Go to the first post' }));
+    await shows(1, 2, 3);
+    await placeOn(1);
+    expect(await screen.findByText('11 posts · General')).toBeInTheDocument();
+    expect(shownIds()).toEqual([1, 2, 3]);
+    expect(asked.some((query) => query.includes('newest'))).toBe(false);
+  });
+
+  it('does not take a player away from a second reply once the first one is read', async () => {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    instead = broken;
+    await sendReply();
+    await isOutOfDate();
+    await userEvent.setup().type(screen.getByTestId('reply-input'), 'And another thing');
+    instead = () => undefined;
+    await readAgain(queryClient);
+    expect(await screen.findByText('11 posts · General')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(shownIds()).toEqual([1, 2, 3]);
+    expect(screen.getByTestId('reply-input')).toHaveValue('And another thing');
+    expect(screen.getByTestId('reply-input')).toHaveFocus();
+    expect(asked.some((query) => query.includes('newest'))).toBe(false);
+  });
+
   it('says a first load failed, with a Retry that loads it', async () => {
     instead = broken;
     open();
