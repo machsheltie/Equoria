@@ -10,19 +10,11 @@
  *   - useReportPost()               → mutation({ threadId, postId, reason, note? })
  */
 
-import { useEffect, useState } from 'react';
-import {
-  hashKey,
-  useInfiniteQuery,
-  useQuery,
-  useMutation,
-  useQueryClient,
-  type QueryClient,
-  type QueryKey,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { forumApi, ForumSection, CreateThreadRequest } from '@/lib/api-client';
 import type { ForumReportReason, ThreadPageStart, ThreadView } from '@/lib/api/forum';
 import type { ApiError } from '@/lib/http/types';
+import { dropPages, usePagedReads } from './pagedReads';
 
 /** Threads stay fresh for 60 s — active board, but no need to hammer the API */
 const threadsStaleTime = 60_000;
@@ -52,41 +44,6 @@ export function useThreads(section?: ForumSection, page = 1) {
   };
 }
 
-/** The thread is gone: its posts go too, in every view of it, until a read succeeds. */
-function dropThread(client: QueryClient, id: number, error: Error) {
-  for (const query of client.getQueryCache().findAll({ queryKey: ['forum', 'thread', id] })) {
-    query.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error });
-  }
-}
-
-/** Why pages already loaded could not be read again; `count` is new with each failure. */
-interface RereadFailure {
-  error: unknown;
-  count: number;
-}
-
-/**
- * The last failure to read the whole query again, until that succeeds. The query's own error
- * does not last as long: a page read on after it replaces it, with the old pages still there.
- */
-function useRereadFailure(queryKey: QueryKey): RereadFailure | null {
-  const client = useQueryClient();
-  const hash = hashKey(queryKey);
-  const [last, setLast] = useState<{ hash: string; failure: RereadFailure | null } | null>(null);
-  useEffect(
-    () =>
-      client.getQueryCache().subscribe((event) => {
-        if (event.type !== 'updated' || event.query.queryHash !== hash) return;
-        const { fetchMeta, error, errorUpdateCount: count } = event.query.state;
-        if (fetchMeta?.fetchMore) return;
-        if (event.action.type === 'success') setLast(null);
-        if (event.action.type === 'error') setLast({ hash, failure: { error, count } });
-      }),
-    [client, hash]
-  );
-  return last?.hash === hash ? last.failure : null;
-}
-
 /**
  * A thread from where `view` opens it, and its pages loaded so far either way (Equoria-1g867).
  * Each `visit` to the newest replies starts anew: pages kept from an earlier one are read again
@@ -105,7 +62,8 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
         return await forumApi.getThread(id!, pageParam);
       } catch (error) {
         if ((error as Partial<ApiError> | null)?.statusCode === 404) {
-          dropThread(client, id!, error as Error);
+          // Its posts go too, in every view of it.
+          dropPages(client, { queryKey: ['forum', 'thread', id] }, error as Error);
         }
         throw error;
       }
@@ -122,29 +80,7 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
     refetchOnReconnect: true,
   });
 
-  const client = useQueryClient();
-  const rereadFailure = useRereadFailure(queryKey);
-  const [waiting, setWaiting] = useState<'later' | 'earlier' | null>(null);
-  /** Reading on would cancel a read of the posts already shown: each one that is running ends first. */
-  const readOn = (way: 'later' | 'earlier', load: () => Promise<unknown>) => async () => {
-    const read = client.getQueryCache().find({ queryKey });
-    if (!read) return;
-    const isRereading = () => read.state.fetchStatus !== 'idle' && !read.state.fetchMeta?.fetchMore;
-    if (isRereading()) {
-      setWaiting(way);
-      // Another one can take its place meanwhile, as after a second block.
-      while (read.isActive() && isRereading()) {
-        await query.refetch({ cancelRefetch: false });
-      }
-      setWaiting(null);
-      // The player left, or the thread is gone.
-      if (!read.isActive() || !read.state.data) return;
-    }
-    const mayBeOld = read.state.isInvalidated;
-    await load();
-    // The library takes the new page for a read of them all: the older posts are still to be read.
-    if (mayBeOld) read.invalidate();
-  };
+  const { rereadFailure, waiting, readOn } = usePagedReads(query, queryKey);
 
   const loaded = query.data?.pages ?? [];
   const threadHidden = loaded.some((page) => page.threadHidden === true);

@@ -13,7 +13,7 @@
  */
 
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,8 +25,10 @@ import {
 } from '@/components/ui/game';
 import { Select } from '@/components/ui/form';
 import { InlineError, SectionLoading } from '@/components/ui/state';
-import { useClub, useTransferLeadership } from '@/hooks/api/useClubs';
+import { usePagedReads } from '@/hooks/api/pagedReads';
+import { clubKey, useClub, useTransferLeadership } from '@/hooks/api/useClubs';
 import type { ClubMembership } from '@/lib/api-client';
+import type { ApiError } from '@/lib/http/types';
 import { ClubQueryError } from './ClubQueryError';
 import { ClubsMore } from './ClubsMore';
 
@@ -36,11 +38,13 @@ export const TransferLeadershipModal: React.FC<{
 }> = ({ membership, onClose }) => {
   const clubQuery = useClub(membership.club.id);
   const { data: clubData } = clubQuery;
+  const { rereadFailure, waiting, readOn } = usePagedReads(clubQuery, clubKey(membership.club.id));
   // The query keeps the last error while it loads again: a failure is told once a read is over.
   const isIdle = !clubQuery.isFetching;
   const selectRef = useRef<HTMLSelectElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const transferLeadership = useTransferLeadership();
-  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [chosen, setChosen] = useState<{ id: string; username: string } | null>(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -48,18 +52,38 @@ export const TransferLeadershipModal: React.FC<{
   const otherMembers = (clubData?.club?.members ?? []).filter(
     (m) => m.user.id !== membership.club.leader?.id
   );
-  const isChosen = otherMembers.some((m) => m.user.id === selectedMemberId);
+  const isChosen = otherMembers.some((m) => m.user.id === chosen?.id);
+  /** What the list has to say by itself: who was chosen and left, or that more members came. */
+  const listWords =
+    clubData && chosen && !isChosen
+      ? `${chosen.username} has left the club.`
+      : clubData && clubData.idsByPage.length > 1
+        ? `Showing ${clubData.club.members.length} of ${clubData.club.memberCount} members.`
+        : '';
+
+  // The button pressed can go with the list, or before it comes: the keyboard stays in the window.
+  const hasList = clubData !== undefined;
+  const hadList = useRef(hasList);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (hasList && active === bodyRef.current) selectRef.current?.focus();
+    if (!hasList && hadList.current && active === document.body) bodyRef.current?.focus();
+    hadList.current = hasList;
+  }, [hasList]);
 
   const handleTransfer = async () => {
-    if (!isChosen) return;
+    if (!chosen || !isChosen) return;
     setErrorMsg('');
     try {
       await transferLeadership.mutateAsync({
         clubId: membership.club.id,
-        newPresidentId: selectedMemberId,
+        newPresidentId: chosen.id,
       });
       setSuccessMsg('Leadership transferred successfully.');
     } catch (err: unknown) {
+      const { statusCode } = err as Partial<ApiError>;
+      // The member or the club has changed since the list was read.
+      if (statusCode === 404 || statusCode === 409) void clubQuery.refetch();
       const couldNot =
         "Leadership couldn't be transferred to that member. Reload the club and try again.";
       setErrorMsg(
@@ -87,7 +111,7 @@ export const TransferLeadershipModal: React.FC<{
           </GameDialogDescription>
         </GameDialogHeader>
 
-        <div className="pt-4">
+        <div ref={bodyRef} tabIndex={-1} className="pt-4 focus:outline-none">
           {successMsg ? (
             <div
               role="status"
@@ -99,11 +123,11 @@ export const TransferLeadershipModal: React.FC<{
             <>
               {errorMsg && <InlineError message={errorMsg} className="mb-3" />}
 
-              {clubData && clubQuery.isRefetchError && isIdle && (
+              {clubData && rereadFailure && !clubQuery.isRefetching && (
                 <ClubQueryError
                   className="mb-3"
                   lead="This list may be out of date."
-                  error={clubQuery.error}
+                  error={rereadFailure.error}
                   onRetry={() => {
                     void clubQuery.refetch();
                     // This button leaves with its words.
@@ -113,7 +137,14 @@ export const TransferLeadershipModal: React.FC<{
               )}
 
               {!clubData && clubQuery.isError ? (
-                <ClubQueryError error={clubQuery.error} onRetry={() => void clubQuery.refetch()} />
+                <ClubQueryError
+                  error={clubQuery.error}
+                  onRetry={() => {
+                    void clubQuery.refetch();
+                    // This button leaves too, and the list is not there yet.
+                    bodyRef.current?.focus();
+                  }}
+                />
               ) : !clubData ? (
                 <SectionLoading label="Loading members" minHeight="48px" />
               ) : otherMembers.length === 0 && !clubQuery.hasNextPage ? (
@@ -123,8 +154,10 @@ export const TransferLeadershipModal: React.FC<{
               ) : (
                 <Select
                   ref={selectRef}
-                  value={selectedMemberId}
-                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  value={isChosen ? chosen?.id : ''}
+                  onChange={(e) =>
+                    setChosen(otherMembers.find((m) => m.user.id === e.target.value)?.user ?? null)
+                  }
                   data-testid="transfer-member-select"
                   aria-label="New president"
                 >
@@ -138,12 +171,21 @@ export const TransferLeadershipModal: React.FC<{
               )}
 
               {clubData && (
+                <p
+                  role="status"
+                  className={chosen && !isChosen ? 'mt-2 text-xs text-role-muted' : 'sr-only'}
+                >
+                  {listWords}
+                </p>
+              )}
+
+              {clubData && (
                 <ClubsMore
                   hasMore={clubQuery.hasNextPage}
                   failed={clubQuery.isFetchNextPageError && isIdle}
                   error={clubQuery.error}
-                  pending={clubQuery.isFetchingNextPage}
-                  onMore={() => clubQuery.fetchNextPage()}
+                  pending={clubQuery.isFetchingNextPage || waiting === 'later'}
+                  onMore={readOn('later', clubQuery.fetchNextPage)}
                   idsByPage={clubData.idsByPage}
                   listRef={selectRef}
                   standInRef={selectRef}
