@@ -32,7 +32,7 @@ export const test = base.extend<{
 });
 
 /** The way to one address: open, holding its requests back, or losing them. */
-export async function lineTo(page: Page, path: string | RegExp, method: string) {
+export async function lineTo(page: Page, path: string | RegExp, method: string | string[]) {
   let released: Promise<void> | undefined;
   const line = {
     /** Requests sent to the address so far. */
@@ -48,7 +48,7 @@ export async function lineTo(page: Page, path: string | RegExp, method: string) 
   await page.route(
     (url) => (typeof path === 'string' ? url.pathname === path : path.test(url.pathname)),
     async (route) => {
-      if (route.request().method() !== method) return route.fallback();
+      if (![method].flat().includes(route.request().method())) return route.fallback();
       line.sent += 1;
       await released;
       if (line.lost) return route.abort();

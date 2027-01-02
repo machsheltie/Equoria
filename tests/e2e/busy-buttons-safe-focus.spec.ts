@@ -52,7 +52,9 @@ async function friendDeed(who: SeededPlayerSession, about: SeededPlayerSession, 
 
 /** The other player's profile, and the way to whatever is done about the friendship. */
 async function profileOf(page: Page, otherPlayer: SeededPlayerSession) {
-  const line = await lineTo(page, /^\/api\/v1\/friends\/[^/]+\/[^/]+$/, 'POST');
+  // Every action is a POST to its own address but Remove, which is a DELETE of the friend.
+  const oneAction = /^\/api\/v1\/friends\/[^/]+(\/[^/]+)?$/;
+  const line = await lineTo(page, oneAction, ['POST', 'DELETE']);
   await page.goto(`/players/${encodeURIComponent(otherPlayer.username)}`, {
     waitUntil: 'domcontentloaded',
   });
