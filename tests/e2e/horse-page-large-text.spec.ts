@@ -115,7 +115,7 @@ for (const width of [768, 1024, 1280]) {
     await open(page, width, 32);
     await page.getByRole('tab', { name: 'Conformation', exact: true }).click();
     const names = page.locator('.horse-body-name');
-    await expect(names.filter({ hasText: 'Hindquarters' })).toBeVisible();
+    await expect(names.getByText('Hindquarters', { exact: true })).toBeVisible();
     // Each name, with its help button, ends inside its own box, which ends before
     // the rating beside it begins.
     const spilling = await names.evaluateAll(async (all) => {
