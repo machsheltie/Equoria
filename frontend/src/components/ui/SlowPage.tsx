@@ -17,34 +17,55 @@ const slowPageMs = 15_000;
  * the sign-in check, the page's code. Each on its own would make her wait three times as
  * long for a word. Times are performance.now()'s, which counts from the page's opening.
  */
-const wait = { began: 0, ended: -Infinity, waiting: 0 };
-/** A shorter break than this is one wait handing over to the next, not a page shown. */
-const handOverMs = 1_000;
-const goesOn = (now: number) => wait.waiting > 0 || now - wait.ended < handOverMs;
+const wait = { began: 0, waiting: 0, isOver: true };
+/** The game has this long from its start to come to its first wait. */
+const startMs = 1_000;
+let cancelEnd = () => {};
+
+/**
+ * React puts the next wait in place of the last in one update, before the browser draws.
+ * So when two frames pass with nothing waiting, a page has been shown and the wait is over.
+ */
+function endOnceDrawn(): void {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      wait.isOver = true;
+    });
+  });
+  cancelEnd = () => cancelAnimationFrame(frame);
+}
 
 /** main.tsx, as it starts the game: she has been waiting since she opened the page. */
 export function goOnWaitingFromPageOpening(): void {
   wait.began = 0;
-  wait.ended = performance.now();
+  wait.isOver = false;
+  const timer = window.setTimeout(() => {
+    wait.isOver = true;
+  }, startMs);
+  cancelEnd = () => window.clearTimeout(timer);
+}
+
+/** Waits, and says when it has gone on too long; the answer ends this part of the wait. */
+function startWait(onSlow: () => void): () => void {
+  cancelEnd();
+  const now = performance.now();
+  if (wait.isOver) wait.began = now;
+  wait.isOver = false;
+  wait.waiting += 1;
+  const timer = window.setTimeout(onSlow, wait.began + slowPageMs - now);
+  return () => {
+    window.clearTimeout(timer);
+    wait.waiting -= 1;
+    if (wait.waiting === 0) endOnceDrawn();
+  };
 }
 
 /** True once the wait that the component asking is part of has gone on too long. */
 export function useIsSlow(): boolean {
-  const [isSlow, setIsSlow] = useState(() => {
-    const now = performance.now();
-    return goesOn(now) && now - wait.began >= slowPageMs;
-  });
-  useEffect(() => {
-    const now = performance.now();
-    if (!goesOn(now)) wait.began = now;
-    wait.waiting += 1;
-    const timer = window.setTimeout(() => setIsSlow(true), wait.began + slowPageMs - now);
-    return () => {
-      window.clearTimeout(timer);
-      wait.waiting -= 1;
-      wait.ended = performance.now();
-    };
-  }, []);
+  const [isSlow, setIsSlow] = useState(
+    () => !wait.isOver && performance.now() - wait.began >= slowPageMs
+  );
+  useEffect(() => startWait(() => setIsSlow(true)), []);
   return isSlow;
 }
 
