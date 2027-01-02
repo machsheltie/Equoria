@@ -197,3 +197,130 @@ describe('Settings: saving the username when it goes wrong', () => {
     expect(screen.queryByText(/already taken/)).not.toBeInTheDocument();
   });
 });
+
+describe('Settings: what the username box shows', () => {
+  function openPage() {
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/settings']}>
+            <SettingsPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  /** The server now has this name, and the page reads the profile again. */
+  async function renamedOnServer(username: string) {
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ success: true, data: { user: { ...player, username } } })
+      )
+    );
+    await act(() => client.refetchQueries({ queryKey: ['profile'], exact: true }));
+    await waitFor(() => expect(shownName()).toBe(username));
+    // The cache tells the page on a timer.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  }
+
+  function heldSave(answer: (_username: string) => Response) {
+    let release = () => {};
+    const until = new Promise<void>((resolve) => (release = resolve));
+    const sent = stubBoundary(async (username) => {
+      await until;
+      return answer(username);
+    });
+    return { sent, release: () => release() };
+  }
+
+  it('shows the name when the profile arrives after the page opens', async () => {
+    stubBoundary(saved);
+    openPage();
+
+    await waitFor(() => expect(field()).toHaveValue('MoonRider'));
+    expect(save()).toBeDisabled();
+  });
+
+  it('shows each name changed on the server while the player has not typed', async () => {
+    stubBoundary(saved);
+    openPage();
+    await waitFor(() => expect(shownName()).toBe('MoonRider'));
+
+    await renamedOnServer('SunRider');
+    expect(field()).toHaveValue('SunRider');
+    await renamedOnServer('CloudRider');
+    expect(field()).toHaveValue('CloudRider');
+    expect(save()).toBeDisabled();
+  });
+
+  it('keeps typed text, also an emptied box, when the server name changes', async () => {
+    const user = userEvent.setup();
+    stubBoundary(saved);
+    await renameTo(user, 'StarRider');
+
+    await renamedOnServer('SunRider');
+    expect(field()).toHaveValue('StarRider');
+
+    await user.clear(field());
+    await renamedOnServer('CloudRider');
+    expect(field()).toHaveValue('');
+  });
+
+  it('keeps the old name typed back during a save, ready to be saved', async () => {
+    const user = userEvent.setup();
+    const { sent, release } = heldSave(saved);
+    await renameTo(user, 'StarRider');
+    await user.click(save());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.clear(field());
+    await user.type(field(), 'MoonRider');
+
+    release();
+    await waitFor(() => expect(save()).toBeEnabled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(shownName()).toBe('StarRider');
+    expect(field()).toHaveValue('MoonRider');
+  });
+
+  it('shows the name as the server saved it, and later changes after that', async () => {
+    const user = userEvent.setup();
+    stubBoundary((username) => saved(username.toLowerCase()));
+    await renameTo(user, 'StarRider ');
+    await user.click(save());
+
+    await waitFor(() => expect(field()).toHaveValue('starrider'));
+    await renamedOnServer('SunRider');
+    expect(field()).toHaveValue('SunRider');
+  });
+
+  it('keeps the typed name when the save is refused', async () => {
+    const user = userEvent.setup();
+    stubBoundary(() => HttpResponse.json({ success: false }, { status: 400 }));
+    await renameTo(user, 'StarRider');
+    await user.click(save());
+    await waitFor(() => expect(save()).not.toHaveAttribute('aria-busy', 'true'));
+
+    await renamedOnServer('SunRider');
+    expect(field()).toHaveValue('StarRider');
+    expect(save()).toBeEnabled();
+  });
+
+  it('keeps the typed name when the answer to the save is lost', async () => {
+    const user = userEvent.setup();
+    const { sent, release } = heldSave(() => HttpResponse.error());
+    await renameTo(user, 'StarRider');
+    await user.click(save());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.clear(field());
+    await user.type(field(), 'MoonRider');
+
+    release();
+    expect(await screen.findByText(unreachable)).toBeInTheDocument();
+    // The server kept the name after all.
+    await renamedOnServer('StarRider');
+    expect(field()).toHaveValue('MoonRider');
+    expect(save()).toBeEnabled();
+  });
+});
