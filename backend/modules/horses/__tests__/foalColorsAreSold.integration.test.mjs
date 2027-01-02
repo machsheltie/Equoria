@@ -12,6 +12,7 @@
  * Percheron got chestnut, and two W20 copies (Equoria-dklvd.4; Q-DESK-1329). In part four 16 breeds sell two Pearls or two
  * leopard copies, some with their two Creams (Criollo and Mangalarga Marchador Q-DESK-1307), the Spanish Mustang two splash genes.
  * In part five 18 breeds sell two W20 copies, some with two Creams, two Pearls or two splash genes; in part six the last 19.
+ * The Spanish Mustang also sells its Champagne coats (Equoria-kd8vf; Q-DESK-969 A).
  * Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -61,6 +62,29 @@ const pearlCreams = [...five, 'Perlino Roan', ...five.map(name => `${name} Pearl
 const leopards = ['Fewspot Leopard', 'Snowcap'];
 const dun = { D_Dun: 'D/nd1' };
 const silver = { Z_Silver: 'Z/n' };
+/** Every Champagne coat of a breed with Cream, Dun and Roan; one with two copies, which has the same name. */
+const champagne = { Ch_Champagne: 'Ch/n' };
+const oneCream = { Cr_Cream: 'n/Cr' };
+const champagneBases = {
+  Gold: { E_Extension: 'e/e' },
+  Amber: {},
+  Classic: { A_Agouti: 'a/a' },
+  Sable: { A_Agouti: 'At/a' },
+};
+const champagneCoats = [
+  ...Object.entries(champagneBases).flatMap(([base, genes]) => [
+    [`${base} Champagne`, { ...genes, ...champagne }],
+    [`${base} Cream Champagne`, { ...genes, ...champagne, ...oneCream }],
+    [`${base} Champagne Dun`, { ...genes, ...champagne, ...dun }],
+    [`${base} Cream Dun Champagne`, { ...genes, ...champagne, ...oneCream, ...dun }],
+  ]),
+  ['Wild Amber Champagne', { A_Agouti: 'A+/a', ...champagne }],
+  ['Wild Amber Cream Champagne', { A_Agouti: 'A+/a', ...champagne, ...oneCream }],
+  ['Classic Champagne Roan', { A_Agouti: 'a/a', ...champagne, Rn_Roan: 'Rn/rn' }],
+  ['Gold Champagne', { E_Extension: 'e/e', Ch_Champagne: 'Ch/Ch' }],
+  ivory,
+  'Ivory Dun Champagne',
+];
 // Two W20 copies have the name of the color too.
 const twoW20 = ['Standard Bay', { W_DominantWhite: 'W20/W20' }];
 const welaraColors = [
@@ -242,7 +266,7 @@ const colorsByLanding = {
     ],
     [[...pearls, ...pearlRoans, ...pearlCreams], ['Mangalarga Marchador']],
     [leopards, ['Datong horse', 'Miquelon horse', 'South German Coldblood', 'Tushetian horse']],
-    [[...leopards, twoSplashGenes], ['Spanish Mustang']],
+    [[...leopards, twoSplashGenes, ...champagneCoats], ['Spanish Mustang']],
     [[...leopards, ...five, ...duns, 'Perlino Roan'], ['Colonial Spanish horse']],
     [[...leopards, ...five, 'Perlino Roan'], ['Dutch Miniature']],
     [[...leopards, ...five, ...silvers], ['German Classic Pony']],
@@ -453,7 +477,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Percheron', 'every chestnut, and bay with two W20', []],
     [wayName, 'Azteca', 'every double Pearl color, also on Dun, Roan and Champagne', []],
     [wayName, 'Criollo', 'every double Pearl and double cream color', []],
-    [wayName, 'Spanish Mustang', 'Fewspot Leopard, Snowcap, and bay with two splash genes', []],
+    [wayName, 'Spanish Mustang', 'Fewspot Leopard, Snowcap, every Champagne coat, and bay with two splash genes', []],
     [wayName, 'Gypsy horse', 'every double cream color, and bay with two W20 or two splash genes', []],
     [wayName, 'Lusitano', 'every double Pearl and double cream color, and bay with two W20', []],
     [wayName, 'Mustang', 'every double Pearl color, two leopard copies, and bay with two W20 or two splash genes', []],

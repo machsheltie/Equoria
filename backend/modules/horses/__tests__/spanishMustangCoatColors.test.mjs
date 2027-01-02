@@ -68,6 +68,14 @@
  * stays; only two copies make a Snowcap or a Fewspot Leopard. Old contract: a new horse has at most one splash gene,
  * two are for foals. New contract: a new horse can have two, taken from the share of one copy, so the total of splash
  * horses stays. This replaces any line above that says otherwise.
+ *
+ * Champagne is in (Equoria-kd8vf; owner ruling Q-DESK-969 A, which authorizes changing this test: a lab study of owner-
+ * labelled horses proves that the gene exists in the breed). Cook et al. 2008, Table 2, has one horse listed as a Spanish
+ * Mustang, with one Champagne copy. Old contract: no Champagne. New contract: 0.5% of new horses have it, in one copy or
+ * two, so each coat that is not grey or leopard gives 0.5% of its own share to the Champagne coats. The new shares are
+ * worked out from the weights, not from a run. A Champagne-forced stream (seed 20264204, 400,000 rolls, cap 0.3) checks each
+ * of the 21 Champagne coats. No tolerance, seed or roll count that was here changed. This replaces any line above that says
+ * otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -85,9 +93,11 @@ const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Spanish Mustan
 const wholeSeed = 20264201;
 const sealSeed = 20264202;
 const lpSeed = 20264203;
+const champagneSeed = 20264204;
 const wholeRolls = 1000000;
 const sealRolls = 1100000;
 const lpRolls = 1800000;
+const champagneRolls = 400000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const sigmas = 4.2;
@@ -98,47 +108,73 @@ const sampleDeviation = (percent, count) => {
 const tolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
 const multiple = (percent, count, cap) => tolerance(percent, count, cap) / sampleDeviation(percent, count);
 
+// Percent of the Champagne-forced stream (every horse has one Champagne copy or two): all 21 Champagne coats.
+const champagneTargets = [
+  { names: ['Amber Champagne'], percent: 26.9921 },
+  { names: ['Gold Champagne'], percent: 15.1109 },
+  { names: ['Classic Champagne'], percent: 11.9678 },
+  { names: ['Amber Champagne Dun'], percent: 8.1245 },
+  { names: ['Sable Champagne'], percent: 4.5333 },
+  { names: ['Gold Champagne Dun'], percent: 4.5136 },
+  { names: ['Classic Champagne Dun'], percent: 4.0623 },
+  { names: ['Amber Cream Champagne'], percent: 2.7295 },
+  { names: ['Classic Champagne Roan'], percent: 1.632 },
+  { names: ['Gold Cream Champagne'], percent: 1.5281 },
+  { names: ['Classic Cream Champagne'], percent: 1.3753 },
+  { names: ['Ivory Champagne'], percent: 1.3583 },
+  { names: ['Sable Champagne Dun'], percent: 1.3541 },
+  { names: ['Amber Cream Dun Champagne'], percent: 0.8216 },
+  { names: ['Sable Cream Champagne'], percent: 0.4584 },
+  { names: ['Gold Cream Dun Champagne'], percent: 0.4564 },
+  { names: ['Classic Cream Dun Champagne'], percent: 0.4108 },
+  { names: ['Ivory Dun Champagne'], percent: 0.4057 },
+  { names: ['Wild Amber Champagne'], percent: 0.2074 },
+  { names: ['Sable Cream Dun Champagne'], percent: 0.1369 },
+  { names: ['Wild Amber Cream Champagne'], percent: 0.021 },
+];
+// Too few horses in the whole-breed stream for a check of each.
+const rareChampagnes = champagneTargets.slice(10).flatMap(target => target.names);
 // Percent of the whole-breed stream for each coat name the namer rolls.
 const wholeTargets = [
-  { names: ['Standard Bay'], percent: 11.6268 },
-  { names: ['Bay Dun'], percent: 7.1496 },
-  { names: ['Nonfading Black'], percent: 5.9839 },
-  { names: ['Fading Black'], percent: 5.9839 },
-  { names: ['Red Chestnut'], percent: 4.2552 },
-  { names: ['Red Dun'], percent: 3.972 },
-  { names: ['Standard Chestnut'], percent: 3.8563 },
-  { names: ['Mahogany Bay'], percent: 3.7965 },
-  { names: ['Grulla'], percent: 3.5748 },
-  { names: ['Bay Roan'], percent: 3.3625 },
+  { names: ['Standard Bay'], percent: 11.5687 },
+  { names: ['Bay Dun'], percent: 7.1139 },
+  { names: ['Nonfading Black'], percent: 5.954 },
+  { names: ['Fading Black'], percent: 5.954 },
+  { names: ['Red Chestnut'], percent: 4.2339 },
+  { names: ['Red Dun'], percent: 3.9521 },
+  { names: ['Standard Chestnut'], percent: 3.837 },
+  { names: ['Mahogany Bay'], percent: 3.7775 },
+  { names: ['Grulla'], percent: 3.5569 },
+  { names: ['Bay Roan'], percent: 3.3457 },
   { names: ['Rose Grey'], percent: 3.3333 },
-  { names: ['Blood Bay'], percent: 2.8474 },
+  { names: ['Blood Bay'], percent: 2.8332 },
   { names: ['Dapple Grey'], percent: 2.2222 },
-  { names: ['Golden Bay'], percent: 2.1355 },
-  { names: ['Copper Bay'], percent: 2.1355 },
-  { names: ['Red Roan'], percent: 1.8681 },
-  { names: ['Blue Roan'], percent: 1.8463 },
-  { names: ['Light Chestnut'], percent: 1.4627 },
-  { names: ['Dark Chestnut'], percent: 1.3962 },
-  { names: ['Liver Chestnut'], percent: 1.3962 },
-  { names: ['Smoky Black'], percent: 1.2102 },
-  { names: ['Seal Dun'], percent: 1.1916 },
-  { names: ['Honey Bay'], percent: 1.1864 },
+  { names: ['Golden Bay'], percent: 2.1248 },
+  { names: ['Copper Bay'], percent: 2.1248 },
+  { names: ['Red Roan'], percent: 1.8588 },
+  { names: ['Blue Roan'], percent: 1.8371 },
+  { names: ['Light Chestnut'], percent: 1.4554 },
+  { names: ['Dark Chestnut'], percent: 1.3892 },
+  { names: ['Liver Chestnut'], percent: 1.3892 },
+  { names: ['Smoky Black'], percent: 1.2041 },
+  { names: ['Seal Dun'], percent: 1.1856 },
+  { names: ['Honey Bay'], percent: 1.1805 },
   { names: ['Steel Grey'], percent: 1.1111 },
   { names: ['White Grey'], percent: 1.1111 },
   { names: ['Fleabitten Grey'], percent: 1.1111 },
   { names: ['Light Dapple Grey'], percent: 1.1111 },
-  { names: ['Classic Buckskin'], percent: 1.0798 },
-  { names: ['Bay Dun Roan'], percent: 0.9749 },
-  { names: ['Golden Chestnut'], percent: 0.9308 },
-  { names: ['Seal Brown Roan'], percent: 0.7779 },
-  { names: ['Dunskin'], percent: 0.723 },
-  { names: ['Golden Buckskin'], percent: 0.6719 },
-  { names: ['Standard Seal Brown'], percent: 0.6649 },
-  { names: ['Dark Seal Brown'], percent: 0.6649 },
-  { names: ['Light Seal Brown'], percent: 0.6649 },
-  { names: ['Black Seal Brown'], percent: 0.6649 },
-  { names: ['Mahogany Seal Brown'], percent: 0.6649 },
-  { names: ['Chocolate Seal Brown'], percent: 0.6649 },
+  { names: ['Classic Buckskin'], percent: 1.0744 },
+  { names: ['Bay Dun Roan'], percent: 0.97 },
+  { names: ['Golden Chestnut'], percent: 0.9261 },
+  { names: ['Seal Brown Roan'], percent: 0.774 },
+  { names: ['Dunskin'], percent: 0.7194 },
+  { names: ['Golden Buckskin'], percent: 0.6685 },
+  { names: ['Standard Seal Brown'], percent: 0.6616 },
+  { names: ['Dark Seal Brown'], percent: 0.6616 },
+  { names: ['Light Seal Brown'], percent: 0.6616 },
+  { names: ['Black Seal Brown'], percent: 0.6616 },
+  { names: ['Mahogany Seal Brown'], percent: 0.6616 },
+  { names: ['Chocolate Seal Brown'], percent: 0.6616 },
   { names: ['Blanket'], percent: 0.96444 },
   { names: ['Varnish Roan'], percent: 0.2934 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
@@ -152,45 +188,58 @@ const wholeTargets = [
   { names: ['Light Frost Roan Varnish'], percent: 0.0489 },
   { names: ['Moderate Frost Roan Varnish'], percent: 0.0489 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.0489 },
-  { names: ['Red Dun Roan'], percent: 0.5416 },
-  { names: ['Perlino'], percent: 0.5332 },
-  { names: ['Grulla Roan'], percent: 0.4875 },
-  { names: ['Classic Palomino'], percent: 0.4706 },
-  { names: ['Buttermilk Buckskin'], percent: 0.4079 },
-  { names: ['Dunalino'], percent: 0.4017 },
-  { names: ['Smoky Grulla'], percent: 0.3615 },
-  { names: ['Cremello'], percent: 0.3396 },
-  { names: ['Golden Palomino'], percent: 0.3362 },
-  { names: ['Buckskin Roan'], percent: 0.3301 },
-  { names: ['Smoky Cream'], percent: 0.3056 },
-  { names: ['Seal Buckskin'], percent: 0.4035 },
-  { names: ['Copper Buckskin'], percent: 0.2399 },
-  { names: ['Wild Bay'], percent: 0.2074 },
-  { names: ['Light Palomino'], percent: 0.2017 },
-  { names: ['Palomino Roan'], percent: 0.1834 },
-  { names: ['Perlino Dun'], percent: 0.1826 },
-  { names: ['Dark Palomino'], percent: 0.1614 },
-  { names: ['Seal Perlino'], percent: 0.1323 },
-  { names: ['Seal Brown Dunskin'], percent: 0.1205 },
-  { names: ['Chocolate Palomino'], percent: 0.1076 },
-  { names: ['Cremello Dun'], percent: 0.1014 },
-  { names: ['Smoky Cream Dun'], percent: 0.0913 },
-  { names: ['Perlino Roan'], percent: 0.0733 },
-  { names: ['Isabella Palomino'], percent: 0.0672 },
-  { names: ['Wild Buckskin'], percent: 0.021 },
+  { names: ['Red Dun Roan'], percent: 0.5389 },
+  { names: ['Perlino'], percent: 0.5305 },
+  { names: ['Grulla Roan'], percent: 0.4851 },
+  { names: ['Classic Palomino'], percent: 0.4682 },
+  { names: ['Buttermilk Buckskin'], percent: 0.4059 },
+  { names: ['Dunalino'], percent: 0.3997 },
+  { names: ['Smoky Grulla'], percent: 0.3597 },
+  { names: ['Cremello'], percent: 0.3379 },
+  { names: ['Golden Palomino'], percent: 0.3345 },
+  { names: ['Buckskin Roan'], percent: 0.3284 },
+  { names: ['Smoky Cream'], percent: 0.3041 },
+  { names: ['Seal Buckskin'], percent: 0.4015 },
+  { names: ['Copper Buckskin'], percent: 0.2387 },
+  { names: ['Wild Bay'], percent: 0.2064 },
+  { names: ['Light Palomino'], percent: 0.2007 },
+  { names: ['Palomino Roan'], percent: 0.1825 },
+  { names: ['Perlino Dun'], percent: 0.1817 },
+  { names: ['Dark Palomino'], percent: 0.1606 },
+  { names: ['Seal Perlino'], percent: 0.1316 },
+  { names: ['Seal Brown Dunskin'], percent: 0.1199 },
+  { names: ['Chocolate Palomino'], percent: 0.1071 },
+  { names: ['Cremello Dun'], percent: 0.1009 },
+  { names: ['Smoky Cream Dun'], percent: 0.0908 },
+  { names: ['Perlino Roan'], percent: 0.0729 },
+  { names: ['Isabella Palomino'], percent: 0.0669 },
+  { names: ['Wild Buckskin'], percent: 0.0209 },
   {
     names: ['Light Snowflake Leopard', 'Wild Perlino'],
-    percent: 0.0537,
+    percent: 0.0535,
   },
   // the looks of two leopard copies
   { names: ['Snowcap'], percent: 0.05076 },
   { names: ['Fewspot Leopard'], percent: 0.0099 },
+  // Equoria-kd8vf: the Champagne coats. The ones too rare for this stream are one group here, and each has a share of its own
+  // in the Champagne-forced stream.
+  { names: ['Amber Champagne'], percent: 0.13496 },
+  { names: ['Gold Champagne'], percent: 0.07555 },
+  { names: ['Classic Champagne'], percent: 0.05984 },
+  { names: ['Amber Champagne Dun'], percent: 0.04062 },
+  { names: ['Sable Champagne'], percent: 0.02267 },
+  { names: ['Gold Champagne Dun'], percent: 0.02257 },
+  { names: ['Classic Champagne Dun'], percent: 0.02031 },
+  { names: ['Amber Cream Champagne'], percent: 0.01365 },
+  { names: ['Classic Champagne Roan'], percent: 0.00816 },
+  { names: ['Gold Cream Champagne'], percent: 0.00764 },
+  { names: rareChampagnes, percent: 0.03502 },
 ];
 const wholeFamilies = [
   {
     label: 'Bay',
     names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 23.9356,
+    percent: 23.8159,
   },
   {
     label: 'Dun (not Roan)',
@@ -207,7 +256,7 @@ const wholeFamilies = [
       'Cremello Dun',
       'Smoky Cream Dun',
     ],
-    percent: 17.8699,
+    percent: 17.7806,
   },
   {
     label: 'Chestnut',
@@ -219,12 +268,12 @@ const wholeFamilies = [
       'Standard Chestnut',
       'Golden Chestnut',
     ],
-    percent: 13.2976,
+    percent: 13.2311,
   },
   {
     label: 'Black',
     names: ['Fading Black', 'Nonfading Black'],
-    percent: 11.9678,
+    percent: 11.908,
   },
   {
     label: 'Roan (any base)',
@@ -240,7 +289,7 @@ const wholeFamilies = [
       'Palomino Roan',
       'Perlino Roan',
     ],
-    percent: 10.4457,
+    percent: 10.3935,
   },
   {
     label: 'Grey',
@@ -269,7 +318,7 @@ const wholeFamilies = [
       'Wild Buckskin',
       'Wild Perlino',
     ],
-    percent: 6.6942,
+    percent: 6.6607,
   },
   {
     label: 'Seal Brown',
@@ -281,7 +330,7 @@ const wholeFamilies = [
       'Chocolate Seal Brown',
       'Standard Seal Brown',
     ],
-    percent: 3.9893,
+    percent: 3.9694,
   },
   {
     label: 'Appaloosa pattern',
@@ -302,20 +351,21 @@ const wholeFamilies = [
     ],
     percent: 1.8,
   },
+  { label: 'Champagne', names: champagneTargets.flatMap(target => target.names), percent: 0.441 },
 ];
 // Percent of the seal-forced stream (horses with a seal brown base, before modifiers).
 const sealTargets = [
-  { names: ['Seal Dun'], percent: 17.6533 },
-  { names: ['Seal Brown Roan'], percent: 11.5248 },
-  { names: ['Standard Seal Brown'], percent: 9.85 },
-  { names: ['Dark Seal Brown'], percent: 9.85 },
-  { names: ['Light Seal Brown'], percent: 9.85 },
-  { names: ['Black Seal Brown'], percent: 9.85 },
-  { names: ['Mahogany Seal Brown'], percent: 9.85 },
-  { names: ['Chocolate Seal Brown'], percent: 9.85 },
-  { names: ['Seal Buckskin'], percent: 5.9764 },
-  { names: ['Seal Perlino'], percent: 1.96 },
-  { names: ['Seal Brown Dunskin'], percent: 1.7852 },
+  { names: ['Seal Dun'], percent: 17.565 },
+  { names: ['Seal Brown Roan'], percent: 11.4672 },
+  { names: ['Standard Seal Brown'], percent: 9.8007 },
+  { names: ['Dark Seal Brown'], percent: 9.8007 },
+  { names: ['Light Seal Brown'], percent: 9.8007 },
+  { names: ['Black Seal Brown'], percent: 9.8007 },
+  { names: ['Mahogany Seal Brown'], percent: 9.8007 },
+  { names: ['Chocolate Seal Brown'], percent: 9.8007 },
+  { names: ['Seal Buckskin'], percent: 5.9465 },
+  { names: ['Seal Perlino'], percent: 1.9502 },
+  { names: ['Seal Brown Dunskin'], percent: 1.7763 },
   { names: ['Blanket'], percent: 1.0716 },
   { names: ['Varnish Roan'], percent: 0.326 },
   { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.209 },
@@ -331,6 +381,11 @@ const sealTargets = [
   // the looks of two leopard copies
   { names: ['Snowcap'], percent: 0.0564 },
   { names: ['Fewspot Leopard'], percent: 0.011 },
+  { names: ['Sable Champagne'], percent: 0.3358 },
+  { names: ['Sable Champagne Dun'], percent: 0.1003 },
+  { names: ['Sable Cream Champagne'], percent: 0.03396 },
+  { names: ['Sable Cream Dun Champagne'], percent: 0.01014 },
+  { names: ['Ivory Champagne', 'Ivory Dun Champagne'], percent: 0.0098 },
 ];
 const sealFamilies = [
   {
@@ -343,22 +398,22 @@ const sealFamilies = [
       'Dark Seal Brown',
       'Light Seal Brown',
     ],
-    percent: 59.1003,
+    percent: 58.8048,
   },
   {
     label: 'Dun (not Roan)',
     names: ['Seal Dun', 'Seal Brown Dunskin'],
-    percent: 19.4385,
+    percent: 19.3413,
   },
   {
     label: 'Roan (any base)',
     names: ['Seal Brown Roan'],
-    percent: 11.5248,
+    percent: 11.4672,
   },
   {
     label: 'Cream (not Dun or Roan)',
     names: ['Seal Buckskin', 'Seal Perlino'],
-    percent: 7.9364,
+    percent: 7.8967,
   },
   {
     label: 'Appaloosa pattern',
@@ -378,6 +433,18 @@ const sealFamilies = [
       'Peacock Leopard',
     ],
     percent: 2,
+  },
+  {
+    label: 'Champagne',
+    names: [
+      'Sable Champagne',
+      'Sable Champagne Dun',
+      'Sable Cream Champagne',
+      'Sable Cream Dun Champagne',
+      'Ivory Champagne',
+      'Ivory Dun Champagne',
+    ],
+    percent: 0.49,
   },
 ];
 // Percent of the lp-forced stream (every horse carries LP/lp).
@@ -429,6 +496,11 @@ const genotypeTargets = {
     'nd1/nd2': 15,
     'nd2/nd2': 52,
   },
+  Ch_Champagne: {
+    'n/n': 99.5,
+    'Ch/n': 0.4,
+    'Ch/Ch': 0.1,
+  },
   G_Gray: {
     'g/g': 90,
     'G/g': 10,
@@ -476,6 +548,7 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
   const wholeCounts = new Map();
   const sealCounts = new Map();
   const lpCounts = new Map();
+  const champagneCounts = new Map();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Spanish Mustang.txt'));
@@ -528,6 +601,14 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
       lpRolls,
       lpCounts,
     );
+    forcedStream(
+      weights => {
+        weights.Ch_Champagne = { 'Ch/n': 0.004, 'Ch/Ch': 0.001 };
+      },
+      champagneSeed,
+      champagneRolls,
+      champagneCounts,
+    );
   }, 330000);
 
   const near = (counts, rolls, names, percent, cap) => {
@@ -551,13 +632,28 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
     expect(genotypeCounts['TO_Tobiano=to/to']).toBe(wholeRolls);
   });
 
-  it('leaves Champagne out (undecided: one breed-labelled horse, studbook unknown) and rolls no white or silver', () => {
-    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
-    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 1 });
+  // Equoria-kd8vf (owner ruling Q-DESK-969 A; it authorizes this change). Old contract: no Champagne, undecided. New contract:
+  // new horses can have one copy or two, together at the ruled share.
+  it('has Champagne in one copy or two at the ruled share, no Pearl, and rolls no white or silver', () => {
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n', 'Ch/Ch']);
+    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.004, 'Ch/Ch': 0.001 });
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(flagCounts.isWhite).toBe(0);
-    expect([...wholeCounts.keys()].filter(name => /Champagne|Silver|Tobiano/.test(name))).toEqual([]);
+    expect([...wholeCounts.keys()].filter(name => /Pearl|Silver|Tobiano/.test(name))).toEqual([]);
+  });
+
+  it('gives each of the 21 Champagne coats its share and shade odds, and no Champagne horse another coat but grey and leopard', () => {
+    expect([...champagneCounts.values()].reduce((a, b) => a + b, 0)).toBe(champagneRolls);
+    expect(champagneTargets).toHaveLength(21);
+    const names = champagneTargets.map(target => target.names[0]);
+    expect(names.filter(name => !profile.shadeBias[name])).toEqual([]);
+    const others = wholeFamilies.filter(({ label }) => /Grey|Appaloosa/.test(label)).flatMap(family => family.names);
+    expect([...champagneCounts.keys()].filter(name => ![...names, ...others].includes(name))).toEqual([]);
+    for (const { names: coat, percent } of champagneTargets) {
+      near(champagneCounts, champagneRolls, coat, percent, familyCap);
+    }
   });
 
   it('keeps the other pinto loci at the seed weights (Frame 5, Sabino 1 8, Splash 2, Leopard 2) and the other pattern flags', () => {
@@ -586,7 +682,7 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
     expect(rolled.filter(key => !listed.includes(key))).toEqual([]);
   });
 
-  it('rolls only the named coats on each stream, Wild Bay among them, with no Champagne', () => {
+  it('rolls only the named coats on each stream, Wild Bay among them', () => {
     const known = names => new Set(names.flatMap(target => target.names));
     expect([...wholeCounts.keys()].filter(name => !known(wholeTargets).has(name))).toEqual([]);
     expect([...sealCounts.keys()].filter(name => !known(sealTargets).has(name))).toEqual([]);
@@ -600,7 +696,7 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
     }
   });
 
-  it('rolls each color family within its tolerance (Bay, Chestnut, Black, Seal Brown, Grey, Dun, Roan, Cream, Appaloosa; cap 0.3 points)', () => {
+  it('rolls each color family within its tolerance (Bay, Chestnut, Black, Seal Brown, Grey, Dun, Roan, Cream, Appaloosa, Champagne; cap 0.3 points)', () => {
     for (const { names, percent } of wholeFamilies) {
       near(wholeCounts, wholeRolls, names, percent, familyCap);
     }
@@ -630,6 +726,7 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
       ...wholeFamilies.map(({ label, percent }) => [label, percent, wholeRolls, familyCap]),
       ...sealTargets.map(({ names, percent }) => [`seal ${names[0]}`, percent, sealRolls, shadeCap]),
       ...lpTargets.map(({ names, percent }) => [`lp ${names[0]}`, percent, lpRolls, shadeCap]),
+      ...champagneTargets.map(({ names, percent }) => [`champagne ${names[0]}`, percent, champagneRolls, familyCap]),
     ];
     expect(rows.filter(([, percent, rolls, cap]) => multiple(percent, rolls, cap) < 4)).toEqual([]);
     expect(rows.filter(([, percent, rolls, cap]) => tolerance(percent, rolls, cap) >= percent / 2)).toEqual([]);

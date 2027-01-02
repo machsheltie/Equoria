@@ -443,6 +443,36 @@ const addedShades = {
   },
 };
 
+// Equoria-kd8vf (Q-DESK-969 A): Champagne in one copy or two, and the shades of its 21 coats.
+const spanishMustangChampagne = {
+  'Spanish Mustang': {
+    Ch_Champagne: {
+      before: { allowed: ['n/n'], weights: { 'n/n': 1 } },
+      after: { allowed: ['n/n', 'Ch/n', 'Ch/Ch'], weights: { 'n/n': 0.995, 'Ch/n': 0.004, 'Ch/Ch': 0.001 } },
+    },
+  },
+};
+const champagneShades = {
+  'Spanish Mustang': {
+    ...Object.fromEntries(
+      [
+        ...['Gold', 'Amber', 'Wild Amber', 'Classic', 'Sable'].flatMap(base => [
+          `${base} Champagne`,
+          `${base} Cream Champagne`,
+        ]),
+        ...['Gold', 'Amber', 'Classic', 'Sable'].flatMap(base => [
+          `${base} Champagne Dun`,
+          `${base} Cream Dun Champagne`,
+        ]),
+        'Ivory Champagne',
+        'Ivory Dun Champagne',
+        'Classic Champagne Roan',
+      ].map(color => [color, threeShades]),
+    ),
+    'Amber Champagne': { light: 0.3, standard: 0.7 },
+  },
+};
+
 /** Migration directory, how many breeds it changes, what it changes, the shade tables it adds, and the means it moves. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
@@ -456,6 +486,7 @@ const landings = [
   ['20270103180000_double_pearls_and_leopards', 16, doublePearlsAndLeopards],
   ['20270103190000_double_w20', 18, doubleW20],
   ['20270103195000_double_w20_in_the_other_breeds', 19, doubleW20InTheOthers],
+  ['20270103195100_spanish_mustang_champagne', 1, spanishMustangChampagne, champagneShades],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));

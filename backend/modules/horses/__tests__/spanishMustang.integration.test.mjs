@@ -81,7 +81,10 @@ describe('Spanish Mustang in the real database (Equoria-z1ys9)', () => {
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.89, 'n/Cr': 0.09, 'Cr/Cr': 0.02 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.88, 'Rn/rn': 0.12 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
-    expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 1 });
+    // Equoria-kd8vf (owner ruling Q-DESK-969 A; it authorizes this change). Old contract: no Champagne. New contract: a new
+    // horse can have one copy or two, together at the ruled share.
+    expect(allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n', 'Ch/Ch']);
+    expect(alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.004, 'Ch/Ch': 0.001 });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
