@@ -1537,6 +1537,7 @@
       "backend/modules/horses/services/appearanceGenomeCopyCapacity.mjs",
       "backend/modules/horses/services/appearanceGenomeRecord.mjs",
       "backend/modules/horses/services/appearanceHairModel.mjs",
+      "backend/modules/horses/services/appearanceLateBuild.mjs",
       "backend/modules/horses/services/appearanceMarkingGeometry.mjs",
       "backend/modules/horses/services/appearanceMarkingModel.mjs",
       "backend/modules/horses/services/appearanceMarkingRecord.mjs",
