@@ -5,6 +5,10 @@
 -- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
 -- a new horse can have two splash genes or two leopard copies too. Before, it had at most one copy, and two were for foals. The horses with
 -- one copy or two are together as many as before. This replaces any line above that says otherwise.
+-- Champagne (Equoria-kd8vf, owner ruling Q-DESK-969 A): one horse listed as a Spanish Mustang carried the Champagne gene
+-- (Cook et al. 2008, PLoS Genetics, Table 2; https://pmc.ncbi.nlm.nih.gov/articles/PMC2535566/), and the registry says all colors are present
+-- (https://www.spanishmustang.org/characteristics). So a new horse can carry one copy or two, very rarely. Before, none did.
+-- No Pearl: no horse was found. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Spanish Mustang', 'Endurance', $json${
   "allowedAlleles": {
@@ -30,7 +34,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "Ch_Champagne": [
-      "n/n"
+      "n/n",
+      "Ch/n",
+      "Ch/Ch"
     ],
     "G_Gray": [
       "g/g",
@@ -105,7 +111,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "Ch_Champagne": {
-      "n/n": 1
+      "n/n": 0.995,
+      "Ch/n": 0.004,
+      "Ch/Ch": 0.001
     },
     "G_Gray": {
       "g/g": 0.9,
@@ -232,7 +240,28 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Seal Brown Dunskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Seal Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
     "Wild Buckskin": {"light": 0.3, "standard": 0.4, "dark": 0.3},
-    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3}
+    "Wild Perlino": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne": {"light": 0.3, "standard": 0.7},
+    "Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Wild Amber Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Gold Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Amber Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Champagne Dun": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Sable Cream Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Ivory Dun Champagne": {"light": 0.3, "standard": 0.4, "dark": 0.3},
+    "Classic Champagne Roan": {"light": 0.3, "standard": 0.4, "dark": 0.3}
   },
   "advancedMarkingsBias": {
     "bloodyShoulderProbabilityMultiplier": 1,
