@@ -145,21 +145,26 @@ export function useReadStanding(horseId: number) {
   return useMutation<{ studStatus?: string; studFee?: number } | undefined, ApiError, void>({
     mutationFn: async () => {
       const queryKey = ['horses', horseId];
-      // The first time he is asked anew. A dropped read ends with what was held before it, so
-      // the one asked since is waited for (Equoria-pp9ea).
+      // The first time he is asked anew. A dropped or replaced read ends with what was held
+      // before it, so the one asked since is waited for (Equoria-pp9ea). Only someone else's
+      // cancel goes round again; a read that fails ends the Save.
       let cancelRefetch = true;
       let dropsBefore: number | undefined;
+      let wasCancelled: boolean;
       do {
         dropsBefore = drops.get(horseId);
+        wasCancelled = false;
         try {
           const read = { queryKey, exact: true };
           await qc.refetchQueries(read, { throwOnError: true, cancelRefetch });
         } catch (error) {
-          // The read that was waited for was dropped in its turn.
+          // The read that was waited for was dropped or replaced in its turn. Not every
+          // refresh of the horses counts a drop (farrier, vet, care, tack).
           if (!isCancelledError(error)) throw error;
+          wasCancelled = true;
         }
         cancelRefetch = false;
-      } while (drops.get(horseId) !== dropsBefore);
+      } while (wasCancelled || drops.get(horseId) !== dropsBefore);
       return qc.getQueryData(queryKey);
     },
   });
