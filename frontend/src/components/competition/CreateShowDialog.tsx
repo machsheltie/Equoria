@@ -24,6 +24,7 @@ import {
   GameDialogFooter,
 } from '@/components/ui/game/GameDialog';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { FormField, Input, NumberInput, Select } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { showNameMaxLength } from '@/constants/showTextLimits';
@@ -233,7 +234,10 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
               type="button"
               onClick={host}
               pending={createShow.isPending}
-              disabled={weekIsFull}
+              keepFocusWhilePending
+              onKeyDown={ignoreHeldEnter}
+              // The week can read as full before the answer is in.
+              disabled={weekIsFull && !createShow.isPending}
             >
               {prize === null
                 ? 'Host Show'

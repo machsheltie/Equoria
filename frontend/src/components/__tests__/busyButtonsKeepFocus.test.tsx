@@ -91,7 +91,11 @@ describe('the Vault', () => {
 
   it('keeps the keyboard while collecting, then rests on the pay line', async () => {
     const line = held('bank/claim', () =>
-      ok({ amount: 500, newBalance: 600, nextClaimDate: '2099-01-04T05:00:00Z' })
+      ok({
+        amount: 500,
+        newBalance: 600,
+        nextClaimDate: new Date(Date.now() + 3_600_000).toISOString(),
+      })
     );
     const button = await open();
     await pressAndInsist(button, line);

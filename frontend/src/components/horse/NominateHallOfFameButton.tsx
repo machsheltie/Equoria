@@ -9,6 +9,8 @@
  */
 
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { InlineError } from '@/components/ui/state';
 import { useHorseHallOfFameStatus, useNominateHorse } from '@/hooks/api/useHallOfFame';
 import { retirementAgeYears } from '@/lib/horseAgePolicy';
@@ -28,6 +30,7 @@ export function NominateHallOfFameButton({
   const retired = typeof ageYears === 'number' && ageYears >= retirementAgeYears;
   const status = useHorseHallOfFameStatus(horseId, retired);
   const nominate = useNominateHorse(horseId);
+  const { pressed, rest } = useRestWhenGone<HTMLParagraphElement>();
 
   if (!retired || status.isPending) {
     return null;
@@ -54,7 +57,12 @@ export function NominateHallOfFameButton({
   }
   if (nominated) {
     return (
-      <p className="mb-4 text-sm text-role-secondary" data-testid="hall-of-fame-nomination">
+      <p
+        ref={rest}
+        tabIndex={-1}
+        className="mb-4 text-sm text-role-secondary"
+        data-testid="hall-of-fame-nomination"
+      >
         {horseName} has been nominated to the Hall of Fame.
       </p>
     );
@@ -66,10 +74,12 @@ export function NominateHallOfFameButton({
   return (
     <div className="flex flex-wrap items-center gap-3 mb-4" data-testid="hall-of-fame-nomination">
       <Button
+        ref={pressed}
         type="button"
         onClick={() => nominate.mutate()}
+        onKeyDown={ignoreHeldEnter}
         pending={nominate.isPending}
-        disabled={nominate.isPending}
+        keepFocusWhilePending
       >
         Nominate horse to the Hall of Fame
       </Button>

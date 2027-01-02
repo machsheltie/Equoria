@@ -6,12 +6,13 @@
  * what is waiting. Every amount comes from the server.
  */
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { bankApi } from '@/lib/api-client';
@@ -141,6 +142,16 @@ const BankPage: React.FC = () => {
     }
   };
 
+  // Collected: the button cannot be pressed again, so a keyboard on it rests on the pay line
+  // (Equoria-r4j5y).
+  const claimButton = useRef<HTMLButtonElement>(null);
+  const payText = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (claimed && !claiming && document.activeElement === claimButton.current) {
+      payText.current?.focus();
+    }
+  }, [claimed, claiming]);
+
   return (
     <PageContainer variant="narrow" className="vault-page" data-testid="bank-page">
       <PageHeader title="The Vault" subtitle="Where your week’s pay waits for you." />
@@ -154,7 +165,7 @@ const BankPage: React.FC = () => {
         <h2 id="vault-pay-title" className="vault__title">
           This week’s pay
         </h2>
-        <p className="vault__line" role="status">
+        <p ref={payText} tabIndex={-1} className="vault__line" role="status">
           {payLine}
         </p>
         {/* Single gold primary on this surface (DECISIONS.md §5) */}
@@ -162,9 +173,13 @@ const BankPage: React.FC = () => {
           type="button"
           size="lg"
           className={claimed ? 'vault__claim vault__collected' : 'vault__claim'}
+          ref={claimButton}
           onClick={handleClaim}
-          disabled={claimed || !claimStatus.isSuccess}
+          onKeyDown={ignoreHeldEnter}
+          // Not while it is busy: a disabled button loses the keyboard.
+          disabled={!claiming && (claimed || !claimStatus.isSuccess)}
           pending={claiming}
+          keepFocusWhilePending
           data-testid="claim-button"
           data-onboarding-target="bank-claim-button"
         >

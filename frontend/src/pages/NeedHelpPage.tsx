@@ -18,6 +18,8 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { FormField, Textarea } from '@/components/ui/form';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
@@ -54,6 +56,7 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
   const contentBox = useLimitedText(content, setContent, messageMaxLength);
   const [sent, setSent] = useState(false);
   const send = useSendMessage();
+  const { pressed, rest } = useRestWhenGone<HTMLParagraphElement>();
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -73,7 +76,7 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
   if (sent) {
     return (
       <>
-        <p className="need-help__sent" role="status">
+        <p ref={rest} tabIndex={-1} className="need-help__sent" role="status">
           Your message has gone to {person.username}. Their reply will arrive in your Messages.
         </p>
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -90,7 +93,14 @@ const Compose: React.FC<{ person: HelpStaffMember; onDone: () => void }> = ({ pe
       </FormField>
       {send.isError && <InlineError message={refusalMessage(send.error)} />}
       <div>
-        <Button type="submit" pending={send.isPending} disabled={!content.trim()}>
+        <Button
+          ref={pressed}
+          type="submit"
+          pending={send.isPending}
+          keepFocusWhilePending
+          onKeyDown={ignoreHeldEnter}
+          disabled={!send.isPending && !content.trim()}
+        >
           Send message
         </Button>{' '}
         <Button type="button" variant="ghost" onClick={onDone}>

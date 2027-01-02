@@ -15,6 +15,8 @@ import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { InlineError, SectionLoading } from '@/components/ui/state';
 import { statsReadyLine } from '@/components/horse/XpProgressBar';
 import { useAllocateStat, useHorseXP } from '@/hooks/api/useHorseXP';
@@ -46,6 +48,7 @@ function AllocateStatPicker({ horseId, ready }: { horseId: number; ready: number
   const selectId = useId();
   const [statName, setStatName] = useState(allocatableStats[0].value);
   const allocate = useAllocateStat(horseId);
+  const { pressed, rest } = useRestWhenGone<HTMLParagraphElement>();
 
   return (
     <div className="horse-allocate" data-testid="allocate-stats">
@@ -69,9 +72,12 @@ function AllocateStatPicker({ horseId, ready }: { horseId: number; ready: number
               ))}
             </select>
             <Button
+              ref={pressed}
               type="button"
               variant="secondary"
               pending={allocate.isPending}
+              keepFocusWhilePending
+              onKeyDown={ignoreHeldEnter}
               onClick={() => allocate.mutate(statName)}
             >
               Allocate
@@ -81,7 +87,7 @@ function AllocateStatPicker({ horseId, ready }: { horseId: number; ready: number
       )}
       {allocate.isError && <InlineError message={userMessageFor(allocate.error).message} />}
       {allocate.isSuccess && (
-        <p className="fantasy-body horse-allocate__done" role="status">
+        <p ref={rest} tabIndex={-1} className="fantasy-body horse-allocate__done" role="status">
           {statLabel(allocate.data.statName)} is now {allocate.data.newStatValue}.
         </p>
       )}

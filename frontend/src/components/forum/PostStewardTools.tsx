@@ -11,6 +11,8 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { FormField, Textarea } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { staffErrorMessage } from '@/components/staff/staffMessages';
@@ -42,10 +44,13 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
   const [reason, setReason] = useState('');
   const hasReason = reason.trim() !== '';
   const error = edit.error ?? remove.error;
+  // Saved: the tools close, and the keyboard rests on what opens them again.
+  const { pressed, rest } = useRestWhenGone<HTMLButtonElement>();
 
   if (!open) {
     return (
       <Button
+        ref={rest}
         type="button"
         variant="ghost"
         size="sm"
@@ -101,9 +106,12 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
       </FormField>
       <div className="flex flex-wrap gap-3">
         <Button
+          ref={pressed}
           type="submit"
           pending={edit.isPending}
-          disabled={!hasReason || draft.trim() === '' || remove.isPending}
+          keepFocusWhilePending
+          onKeyDown={ignoreHeldEnter}
+          disabled={!edit.isPending && (!hasReason || draft.trim() === '' || remove.isPending)}
         >
           Save edit
         </Button>
@@ -111,7 +119,9 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
           type="button"
           variant="destructive"
           pending={remove.isPending}
-          disabled={!hasReason || edit.isPending}
+          keepFocusWhilePending
+          onKeyDown={ignoreHeldEnter}
+          disabled={!remove.isPending && (!hasReason || edit.isPending)}
           onClick={removeIt}
         >
           {isFirst ? 'Remove the thread' : 'Remove post'}

@@ -10,6 +10,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { InlineError } from '@/components/ui/state';
 import { useClaimWeeklyReward } from '@/hooks/api/useWeeklyTasks';
 import type { WeeklyReward } from '@/lib/api/weeklyTasks';
@@ -105,7 +106,12 @@ export function WeeklyRewardClaim({
         </p>
       </div>
       {isClaimed ? (
-        <Link ref={linkRef} className="weekly-board__reward-link" to="/inventory">
+        <Link
+          ref={linkRef}
+          className="weekly-board__reward-link"
+          to="/inventory"
+          onKeyDown={ignoreHeldEnter}
+        >
           See it in your inventory
         </Link>
       ) : claimOpen ? (
@@ -113,6 +119,8 @@ export function WeeklyRewardClaim({
           type="button"
           disabled={!canClaim}
           pending={claim.isPending}
+          keepFocusWhilePending
+          onKeyDown={ignoreHeldEnter}
           onClick={() => claim.mutate(weekKey, { onSuccess: () => onClaimed?.(weekKey) })}
           aria-describedby={statusId}
           data-testid={`weekly-claim-${weekKey}`}

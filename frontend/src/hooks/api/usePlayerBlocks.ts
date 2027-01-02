@@ -25,6 +25,11 @@ export function usePlayerBlocks(enabled = true) {
   });
 }
 
+/** How often each player has been blocked or muted from here, so a late removal spares them. */
+const timesSet = new WeakMap<QueryClient, Map<string, number>>();
+const setsOf = (queryClient: QueryClient, userId: string) =>
+  timesSet.get(queryClient)?.get(userId) ?? 0;
+
 /** Returns the new read of the list itself. */
 function refreshAfterChange(queryClient: QueryClient) {
   const list = queryClient.invalidateQueries({ queryKey: playerBlocksKey });
@@ -38,9 +43,24 @@ function refreshAfterChange(queryClient: QueryClient) {
 export function useSetPlayerBlock() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, kind }: { userId: string; kind: PlayerBlockKind }) =>
+    mutationFn: ({ userId, kind }: { userId: string; kind: PlayerBlockKind; username: string }) =>
       playerBlocksApi.set(userId, kind),
-    onSuccess: () => void refreshAfterChange(queryClient),
+    onSuccess: (_answer, { userId, kind, username }) => {
+      const sets = timesSet.get(queryClient) ?? new Map<string, number>();
+      timesSet.set(queryClient, sets.set(userId, setsOf(queryClient, userId) + 1));
+      // The server has answered, so the list held here says so even if no read does.
+      queryClient.setQueryData<{ players: BlockedPlayer[] }>(playerBlocksKey, (list) => {
+        if (!list) return list;
+        const held = list.players.find((player) => player.userId === userId);
+        const now = { userId, username, kind, since: held?.since ?? new Date().toISOString() };
+        return {
+          players: held
+            ? list.players.map((player) => (player === held ? now : player))
+            : [...list.players, now],
+        };
+      });
+      void refreshAfterChange(queryClient);
+    },
   });
 }
 
@@ -51,11 +71,12 @@ export function useClearPlayerBlock() {
     // Stays pending until the list is read again: until then the row and its button are still
     // there to be pressed (Equoria-r4j5y). A read that never answers is waited for no longer
     // than any other answer.
-    onSuccess: async (_answer, userId) => {
+    onMutate: (userId) => ({ sets: setsOf(queryClient, userId) }),
+    onSuccess: async (_answer, userId, pressed) => {
       const [read] = await Promise.allSettled([
         answerInTime(() => refreshAfterChange(queryClient)),
       ]);
-      if (read.status === 'fulfilled') return;
+      if (read.status === 'fulfilled' || setsOf(queryClient, userId) !== pressed?.sets) return;
       // The server has answered the change, so the list held here no longer names the player.
       queryClient.setQueryData<{ players: BlockedPlayer[] }>(
         playerBlocksKey,

@@ -98,7 +98,7 @@ export function PlayerSafetyControls({ userId, username }: PlayerSafetyControlsP
 
   const choose = (next: PlayerBlockKind) => {
     clearBlock.reset();
-    setBlock.mutate({ userId, kind: next });
+    setBlock.mutate({ userId, kind: next, username });
   };
   const undo = () => {
     setBlock.reset();
