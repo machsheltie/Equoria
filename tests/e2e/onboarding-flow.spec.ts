@@ -412,7 +412,7 @@ test.describe('Onboarding Flow', () => {
     await welcome.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.waitForURL(/\/news$/, { timeout: 15000 });
 
-    // Cards 1 to 8 point at a button a new player has on the page.
+    // Cards 1 to 7 point at a button a new player has on the page.
     const targets = [
       'bank-claim-button',
       'world-hub-explore',
@@ -421,7 +421,6 @@ test.describe('Onboarding Flow', () => {
       'vet-book-button',
       'rider-hire-button',
       'groom-hire-button',
-      'training-start-button',
     ];
     const ring = page.locator('[style*="onboarding-ring-pulse"]');
     const readRing = () =>
@@ -464,6 +463,13 @@ test.describe('Onboarding Flow', () => {
       // A card can sit outside the window, so press its button from the keyboard.
       await page.getByRole('button', { name: /^Next/ }).press('Enter');
     }
+
+    // Card 8 points at a horse's "Train" button. A horse needs a trainer first
+    // (Equoria-r8a6h) and a new player has hired none, so there is none to ring.
+    await goToCardPage(8);
+    await expect(page.getByText('Not Fit to Train')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-onboarding-target="training-start-button"]')).toHaveCount(0);
+    await page.getByRole('button', { name: /^Next/ }).press('Enter');
 
     // Card 9 points at "competition-enter-button", which nothing has carried since
     // the button left CompetitionDetailModal (8c88444ca), so there is none to ring.
