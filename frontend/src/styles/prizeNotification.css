@@ -19,6 +19,7 @@
 /* The close button sits above the heading, not beside it. */
 .prize-notification-dialog .prize-notification__header h2 {
   padding-right: 0;
+  text-wrap: balance;
 }
 
 .prize-notification__shell {
