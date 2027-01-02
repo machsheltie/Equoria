@@ -85,14 +85,16 @@
   margin-top: var(--space-7);
 }
 
-/* Two parts side by side from 768 px, one above the other on a phone. */
+/* Two parts side by side from 768 px at normal text, one above the other on a
+ * phone or with large text (the width counts in text size, as does the paired
+ * ledger below). */
 .horse-page-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   .horse-page-columns {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: var(--space-5) var(--space-7);
@@ -565,7 +567,7 @@
   font-size: var(--text-sm);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   .horse-page-ledger--paired {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
