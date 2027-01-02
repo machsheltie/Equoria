@@ -53,13 +53,14 @@ const tag = randomBytes(5).toString('hex');
 const prefix = `TestFixture-yuey7-${tag}`;
 const origin = 'http://localhost:3000';
 const dayMs = 24 * 60 * 60 * 1000;
-// Suites share a database, so these shows must not push another file's off a first page.
-// GET /competition reads by runDate: competitionListView (1990), majorEventsList and
-// teamShowGroundwork (2001) must stay ahead of these, and these ahead of ordinary shows.
-// GET /shows and the Home suggestion read by closeDate: ownerShowCancel and majorEventEntry
-// expect shows that close within days, so these close after them.
-const runDate = new Date('2005-01-01T12:00:00.000Z');
-const closeDate = new Date(Date.now() + 400 * dayMs);
+// Suites share a database, so no show here may take a place on another file's page, in any order.
+// The rule: a show gets an early date only when a test needs its place on a first page, and every
+// other show lies far away. No test here needs one: GET /competition is asked for this file's own
+// shows by name. So all of them run and close after every other suite's shows and clocks. The lists
+// read the soonest first, so these come last, and removing them moves no other show up a page; the
+// nightly runs take only shows that have closed. Each block removes its shows as it ends.
+const closeDate = new Date('2300-01-01T12:00:00.000Z');
+const runDate = new Date('2300-01-02T12:00:00.000Z');
 const entryCounts = [0, 1, 3];
 
 const showIds = [];
@@ -68,35 +69,38 @@ const cleanup = createCleanupTracker();
 let player;
 let horses;
 
+/** Creates the shows in one statement; `entries[i]` is how many horses enter the i-th. */
 async function makeShows(count, { discipline = 'Dressage', major = false, entries = [] } = {}) {
-  const made = [];
-  for (let i = 0; i < count; i += 1) {
-    const show = await prisma.show.create({
-      data: {
-        name: `${prefix}-show-${randomBytes(4).toString('hex')}`,
-        showType: 'ridden',
-        discipline,
-        entryFee: 250,
-        prize: 100,
-        levelMin: 1,
-        levelMax: 999,
-        status: 'open',
-        openDate: new Date(Date.now() - dayMs),
-        closeDate,
-        runDate,
-        ...(major ? majorEventColumns({ eventClass: 'qualifier', showType: 'ridden', discipline: 'Dressage' }) : {}),
-      },
-    });
-    showIds.push(show.id);
-    made.push(show);
-    const entered = horses.slice(0, entries[i] ?? 0);
-    if (entered.length > 0) {
-      await prisma.showEntry.createMany({
-        data: entered.map(horse => ({ showId: show.id, horseId: horse.id, userId: player.id })),
-      });
-    }
-  }
+  const made = await prisma.show.createManyAndReturn({
+    data: Array.from({ length: count }, () => ({
+      name: `${prefix}-show-${randomBytes(4).toString('hex')}`,
+      showType: 'ridden',
+      discipline,
+      entryFee: 250,
+      prize: 100,
+      levelMin: 1,
+      levelMax: 999,
+      status: 'open',
+      openDate: new Date(Date.now() - dayMs),
+      closeDate,
+      runDate,
+      ...(major ? majorEventColumns({ eventClass: 'qualifier', showType: 'ridden', discipline }) : {}),
+    })),
+  });
+  made.sort((a, b) => a.id - b.id);
+  showIds.push(...made.map(({ id }) => id));
+  await prisma.showEntry.createMany({
+    data: made.flatMap((show, i) =>
+      horses.slice(0, entries[i] ?? 0).map(horse => ({ showId: show.id, horseId: horse.id, userId: player.id })),
+    ),
+  });
   return made;
+}
+
+/** Removes every show made so far, with its entries. */
+async function removeShows() {
+  await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
+  await prisma.show.deleteMany({ where: { id: { in: showIds } } });
 }
 
 const get = path =>
@@ -127,8 +131,7 @@ function expectEntryReadsLimitedTo(events, listedIds) {
 const iso = date => date.toISOString();
 
 beforeAll(async () => {
-  cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'entries');
-  cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+  cleanup.add(removeShows, 'shows and their entries');
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: [player?.id].filter(Boolean) } } }), 'user');
   player = await prisma.user.create({
@@ -169,12 +172,12 @@ describe('shows with none, one and three entries', () => {
   beforeAll(async () => {
     shows = await makeShows(3, { discipline: `${prefix}-answers`, entries: entryCounts });
   }, 30000);
+  afterAll(removeShows, 30000);
 
   it('GET /api/v1/competition sends each show with its own count', async () => {
-    const res = await get('/api/v1/competition?limit=100&page=1');
+    const res = await get(`/api/v1/competition?limit=100&page=1&q=${prefix}`);
     expect(res.status).toBe(200);
-    const listed = shows.map(show => res.body.data.find(({ id }) => id === show.id));
-    expect(listed).toEqual(
+    expect(res.body.data).toEqual(
       shows.map((show, i) => ({
         id: show.id,
         name: show.name,
@@ -247,34 +250,8 @@ describe('an empty list', () => {
 });
 
 describe('the number of statements, for 1, 20 and 100 shows', () => {
-  it.each([
-    [
-      'GET /api/v1/competition',
-      ids => listShowsPaginated({ where: { id: { in: ids } }, skip: 0, limit: 100, readMore: async () => new Map() }),
-    ],
-    [
-      'GET /api/v1/shows',
-      (ids, discipline) => listBrowseShows(browseShowsWhere({ status: 'open', discipline }), { skip: 0, take: 100 }),
-    ],
-  ])(
-    '%s sends the same',
-    async (label, read) => {
-      const sent = [];
-      for (const size of [1, 20, 100]) {
-        const discipline = `${prefix}-${label}-${size}`;
-        const made = await makeShows(size, { discipline, entries: [1] });
-        const ids = made.map(({ id }) => id);
-        const { result, statements } = await recorder.measure(() => read(ids, discipline));
-        expect(result.shows).toHaveLength(size);
-        sent.push(statements.length);
-      }
-      expect(sent).toEqual([sent[0], sent[0], sent[0]]);
-    },
-    120000,
-  );
-});
+  afterAll(removeShows, 30000);
 
-describe('the major events', () => {
   const eventsOf = answer =>
     new Map(
       answer.weeks
@@ -283,17 +260,30 @@ describe('the major events', () => {
         .map(event => [event.showId, event]),
     );
 
-  it('send each show its own count, read only the listed entries, in as many statements for 1, 20 and 100', async () => {
+  // 100 is the largest page GET /competition sends: a count read in smaller batches shows only
+  // there. One set of shows, major events all, grows from 1 to 20 to 100 and serves the three lists.
+  it('is the same on each list, and the major events read and send the count of each listed show', async () => {
+    // Not a major event, with an entry: the major events must never read its entries.
+    const [ordinary] = await makeShows(1, { entries: [1] });
     const made = [];
-    const sent = [];
+    const sent = { competition: [], shows: [], majorEvents: [] };
     for (const size of [1, 20, 100]) {
-      made.push(...(await makeShows(size - made.length, { major: true, entries: made.length ? [] : [3] })));
-      if (size === 20) {
-        // One with none (the next one made above) and one with one entry.
-        await prisma.showEntry.create({
-          data: { showId: made[2].id, horseId: horses[0].id, userId: player.id },
-        });
-      }
+      // The first show has three entries, the second none and the third one.
+      made.push(...(await makeShows(size - made.length, { major: true, entries: made.length ? [0, 1] : [3] })));
+      const where = { id: { in: made.map(({ id }) => id) } };
+
+      const competition = await recorder.measure(() =>
+        listShowsPaginated({ where, skip: 0, limit: 100, readMore: async () => new Map() }),
+      );
+      expect(competition.result.shows).toHaveLength(size);
+      sent.competition.push(competition.statements.length);
+
+      const browse = await recorder.measure(() =>
+        listBrowseShows({ AND: [browseShowsWhere({ status: 'open' }), where] }, { skip: 0, take: 100 }),
+      );
+      expect(browse.result.shows).toHaveLength(size);
+      sent.shows.push(browse.statements.length);
+
       const { result, statements, events } = await recorder.measure(() => getMajorEvents({ userId: player.id }));
       const listed = eventsOf(result);
       expect(made.filter(({ id }) => listed.has(id))).toHaveLength(size);
@@ -306,6 +296,7 @@ describe('the major events', () => {
       // names every listed show, and no show that is not a major event.
       for (const named of showIdsNamedByEntryReads(events)) {
         expect(named).toEqual(expect.arrayContaining([...listed.keys()]));
+        expect(named).not.toContain(ordinary.id);
         const others = await prisma.show.count({
           where: {
             id: { in: named },
@@ -314,8 +305,10 @@ describe('the major events', () => {
         });
         expect(others).toBe(0);
       }
-      sent.push(statements.length);
+      sent.majorEvents.push(statements.length);
     }
-    expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+    for (const counts of Object.values(sent)) {
+      expect(counts).toEqual([counts[0], counts[0], counts[0]]);
+    }
   }, 120000);
 });
