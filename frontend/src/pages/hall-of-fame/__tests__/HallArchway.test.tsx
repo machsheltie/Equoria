@@ -7,7 +7,7 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HallOfFameInductee } from '@/lib/api/hallOfFame';
 import { ArchView, HallArchway } from '../HallArchway';
 import { hallArt } from '../hallArt';
@@ -41,6 +41,10 @@ const horseIn = (container: HTMLElement) =>
   container.querySelector('.hall-portrait img') as HTMLImageElement | null;
 const starIn = (container: HTMLElement) => container.querySelector('.hall-portrait svg');
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('HallArchway with the newest horse', () => {
   it('names the horse, its breed, its owner and the Eastern day it joined', () => {
     const { container } = render(archway({ newest: moonflower }));
@@ -52,6 +56,18 @@ describe('HallArchway with the newest horse', () => {
     // 3:00 in the morning on November 2 by London time is still November 1 in the game.
     expect(sill).toHaveTextContent('Joined November 1, 2026');
   });
+
+  // A machine set to Eastern time would hide a date read in the machine's own zone.
+  it.each(['UTC', 'Asia/Tokyo', 'Pacific/Honolulu'])(
+    'gives the Eastern day on a machine set to %s',
+    async (zone) => {
+      vi.stubEnv('TZ', zone);
+      vi.resetModules();
+      const { joinedLine } = await import('../hallWords');
+      expect(joinedLine('2026-11-02T03:00:00.000Z')).toBe('Joined November 1, 2026');
+      expect(joinedLine('2026-11-02T06:00:00.000Z')).toBe('Joined November 2, 2026');
+    }
+  );
 
   it('has one link, the name, to the horse as it is today', () => {
     render(archway({ newest: moonflower }));

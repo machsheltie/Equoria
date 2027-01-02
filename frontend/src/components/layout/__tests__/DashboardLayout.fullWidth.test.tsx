@@ -81,6 +81,15 @@ describe('DashboardLayout page width', () => {
     }
   );
 
+  // One dark slate wall, not a panel on a picture (Equoria-r7nhc.5; Q-DESK-1035 A).
+  it.each(['/hall-of-fame', '/hall-of-fame/'])('%s runs from edge to edge on slate', (path) => {
+    const { space, shell } = renderAt(path);
+    expect(space).toHaveClass('full-width-page', { exact: true });
+    expect(shell).toHaveClass('full-width-shell');
+    expect(shell.style.getPropertyValue('--page-ground')).toBe('var(--horse-page-ground)');
+    expect(screen.queryByTestId('page-background')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['/bank', '/images/bg-'],
     ['/horses/7', '/images/bg-horse-detail.webp'],

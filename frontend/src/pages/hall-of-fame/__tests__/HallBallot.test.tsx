@@ -4,11 +4,11 @@
  * Real board + real hooks + real apiClient + real query cache; MSW only at the
  * HTTP boundary.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import type { HallOfFameNominee, HallOfFameRound } from '@/lib/api/hallOfFame';
@@ -89,10 +89,13 @@ function heldBack() {
   return { sent, send: () => send() };
 }
 
-function renderBallot() {
-  const qc = new QueryClient({
+function newClient() {
+  return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+}
+
+function renderBallot(qc = newClient()) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -104,6 +107,10 @@ function renderBallot() {
 
 const voteFor = (name: string) => screen.findByRole('button', { name: `Vote for ${name}` });
 const inRound = (roundId: number) => within(screen.getByTestId(`hof-round-${roundId}`));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('voteEndLine', () => {
   it.each([
@@ -506,5 +513,136 @@ describe('HallBallot', () => {
 
     const mine = await screen.findByText('Your vote');
     expect(mine.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  // Review 2 of Equoria-r7nhc.4, points M1 to M5.
+
+  it('does not ask for another try when the vote is already on another horse', async () => {
+    const held = serveHall([round()]);
+    onVote(() => {
+      record(held, 9, 2);
+      return refused(409, 'alreadyVoted');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+
+    const alert = await inRound(9).findByRole('alert');
+    expect(alert.textContent).toBe('Your vote was not counted.');
+  });
+
+  it.each([
+    ['its answer was lost', false],
+    ['it was still on its way', true],
+  ])('remembers a vote when the player left while %s', async (_when, leavesBusy) => {
+    const held = serveHall([round()]);
+    const client = newClient();
+    const answer = heldBack();
+    let presses = 0;
+    onVote(async () => {
+      presses += 1;
+      if (presses === 1) {
+        held.failReads = true;
+        if (leavesBusy) await answer.sent;
+        return HttpResponse.error();
+      }
+      held.failReads = false;
+      held.rounds = [];
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    const before = renderBallot(client);
+
+    await user.click(await voteFor('Old Lantern'));
+    if (!leavesBusy) await screen.findByRole('alert');
+    await waitFor(() => expect(presses).toBe(1));
+    before.unmount();
+    answer.send();
+
+    renderBallot(client);
+    await user.click(await voteFor('Old Lantern'));
+
+    expect(await screen.findByText(/No horses are up for a vote this week\./)).toBeInTheDocument();
+    expect(screen.getByRole('alert').textContent).toBe("That didn't work.");
+  });
+
+  it('forgets an unknown vote once a later answer is certain', async () => {
+    const held = serveHall([round()]);
+    let presses = 0;
+    onVote(() => {
+      presses += 1;
+      held.failReads = presses === 1;
+      if (presses === 1) return HttpResponse.error();
+      // The second finds the round open and without a vote, so neither press counted.
+      if (presses === 2) return refused(500, 'boom');
+      held.rounds = [];
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+    await screen.findByRole('alert');
+    await user.click(await voteFor('Old Lantern'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/not counted/));
+    await user.click(await voteFor('Old Lantern'));
+
+    await screen.findByText(/No horses are up for a vote this week\./);
+    expect(screen.getByRole('alert').textContent).toBe('Your vote was not counted.');
+  });
+
+  it.each([408, 502, 504])(
+    'does not say not counted after a %i: it may still be saved',
+    async (status) => {
+      const held = serveHall([round()]);
+      onVote(() => refused(status, 'gateway'));
+      const client = newClient();
+      const user = userEvent.setup();
+      renderBallot(client);
+
+      await user.click(await voteFor('Old Lantern'));
+
+      // The read came back before the server had saved the vote.
+      expect(await screen.findByRole('alert')).not.toHaveTextContent(/not counted/i);
+      expect(held.reads).toBe(2);
+
+      record(held, 9, 1);
+      await act(() => client.invalidateQueries());
+
+      expect(await inRound(9).findByText('Your vote')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  );
+
+  it('stops waiting after twenty seconds without an answer', async () => {
+    serveHall([round()]);
+    onVote(() => new Promise<Response>(() => {}));
+    renderBallot();
+    const button = await voteFor('Old Lantern');
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the stable.");
+    expect(button).not.toHaveAttribute('aria-busy');
+  });
+
+  it('moves focus to the refusal when the pressed button has left with its round', async () => {
+    const held = serveHall([round()]);
+    onVote(() => {
+      held.rounds = [];
+      return refused(400, 'votingClosed');
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    (await voteFor('Old Lantern')).focus();
+    await user.keyboard('{Enter}');
+
+    await screen.findByText(/No horses are up for a vote this week\./);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
   });
 });

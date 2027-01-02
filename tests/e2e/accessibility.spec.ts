@@ -127,8 +127,8 @@ test.describe('a11y — authenticated beta surfaces (real login, real DB)', () =
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Story 30.5 key pages (Equoria-oey96.10): the eight highest-traffic pages —
-// login, hub, train, compete, horse detail, breed, results, messages — scanned
-// as rendered, then again under forced-colors emulation with a keyboard-only
+// login, hub, train, compete, horse detail, breed, results, messages — and the
+// Hall of Fame (Equoria-r7nhc.5), scanned as rendered, then again under forced-colors emulation with a keyboard-only
 // Tab sweep. "Breed" is the horse page's Stud / Sale tab: the Breeding Hall
 // route was removed (owner ruling q89) and /breeding now redirects to /stable.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -222,6 +222,15 @@ const keyPages: KeyPage[] = [
       await expect(page.locator('h1')).toContainText('Messages', { timeout: 15000 });
     },
   },
+  {
+    name: 'hall-of-fame',
+    auth: true,
+    open: async (page) => {
+      await page.goto('/hall-of-fame', { waitUntil: 'domcontentloaded' });
+      // The board comes only once the Hall has been read.
+      await expect(page.getByRole('heading', { name: 'Nominees' })).toBeVisible({ timeout: 15000 });
+    },
+  },
 ];
 
 test.describe('a11y — Story 30.5 key pages (real login, real DB)', () => {
@@ -231,7 +240,13 @@ test.describe('a11y — Story 30.5 key pages (real login, real DB)', () => {
   // at 12px (WCAG 1.4.3 needs 4.5:1). Fixed by --celestial-primary-fill #3163cc,
   // 4.59:1 (Equoria-oey96.74, owner ruling q344).
   for (const keyPage of keyPages.filter((p) =>
-    ['competitions', 'breeding-stud-sale', 'competition-results', 'messages'].includes(p.name)
+    [
+      'competitions',
+      'breeding-stud-sale',
+      'competition-results',
+      'messages',
+      'hall-of-fame',
+    ].includes(p.name)
   )) {
     test(`${keyPage.name} has no critical/serious axe violations`, async ({ page }) => {
       test.setTimeout(60000);
