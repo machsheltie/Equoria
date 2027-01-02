@@ -10,6 +10,7 @@
 
 import React, { useId, useRef, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
+import BusyStatus from '@/components/common/BusyStatus';
 import { useReadStanding, useSetStudStanding } from '@/hooks/api/useStuds';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
@@ -222,6 +223,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
             : `${horseName} stands at ${written.standing === 'public' ? 'Public' : 'Private'} Stud for ${written.fee.toLocaleString()} EQ.`}
         </p>
       )}
+      <BusyStatus busy={setStanding.isPending} words="Saving the stud standing…" />
     </section>
   );
 };

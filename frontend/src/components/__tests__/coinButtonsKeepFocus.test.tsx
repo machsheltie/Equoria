@@ -518,7 +518,7 @@ describe.each(places)('$name', ({ open, closes }) => {
         expect(place.button.isConnected && place.button.hasAttribute('aria-busy')).toBe(false)
       );
       if (answer === 'yes') await waitFor(() => expect(place.afterYes()).toBeInTheDocument());
-      expect(screen.queryByText(place.says)).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText(place.says)).not.toBeInTheDocument());
       await settle();
       expect(other).toHaveFocus();
     }

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import BusyStatus from '@/components/common/BusyStatus';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
@@ -102,6 +103,7 @@ export default function PayAction({
           <InlineError message={actionMessageFor(error, {}, payRefusalCopy)} />
         </div>
       ) : null}
+      <BusyStatus busy={pending} words="Sending the pay…" />
     </>
   );
 }

@@ -45,6 +45,7 @@ import {
 import { useUserGrooms } from '@/hooks/api/useGrooms';
 import { useAuth } from '@/contexts/AuthContext';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
+import BusyStatus from '@/components/common/BusyStatus';
 import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { personalityLabel } from '@/lib/staffLabels';
 import { staffLevelPhrase } from '@/lib/staffLevels';
@@ -327,6 +328,7 @@ export default function ConformationEntryModal({
           >
             {entryFeeLabel(show.entryFee)}
           </Button>
+          <BusyStatus busy={enterMutation.isPending} words="Sending your entry…" />
         </GameDialogFooter>
       </GameDialogContent>
     </GameDialog>

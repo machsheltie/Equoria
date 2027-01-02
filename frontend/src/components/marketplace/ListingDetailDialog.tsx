@@ -13,6 +13,7 @@ import React, { useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
+import BusyStatus from '@/components/common/BusyStatus';
 import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import Currency from '@/components/ui/Currency';
@@ -177,6 +178,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
               Buy now for <Currency amount={shownPrice} />
             </Button>
           </div>
+          <BusyStatus busy={buyMutation.isPending} words="Buying the horse…" />
         </GameDialogFooter>
       </GameDialogContent>
     </GameDialog>

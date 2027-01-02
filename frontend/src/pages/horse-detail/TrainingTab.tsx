@@ -43,6 +43,7 @@ import { Link } from 'react-router';
 import { AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import DisciplinePicker from '../../components/training/DisciplinePicker';
 import Currency from '@/components/ui/Currency';
+import BusyStatus from '@/components/common/BusyStatus';
 import { nextTrainingTime, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useTrainAtShownFee } from '../../hooks/api/useTrainAtShownFee';
@@ -310,6 +311,7 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
                     'Train'
                   )}
                 </button>
+                <BusyStatus busy={isTraining} words="Sending your horse to train…" />
               </div>
             )}
           </section>

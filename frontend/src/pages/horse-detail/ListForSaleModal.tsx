@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/game';
 import { useListHorse } from '@/hooks/api/useMarketplace';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
+import BusyStatus from '@/components/common/BusyStatus';
 import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
@@ -124,6 +125,7 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
             >
               {listHorseMutation.isPending ? 'Listing…' : 'Confirm'}
             </button>
+            <BusyStatus busy={listHorseMutation.isPending} words="Listing your horse…" />
           </div>
           {/* A refused listing says why at the button (owner ruling 2026-10-28, q161). */}
           {listHorseMutation.isError && (

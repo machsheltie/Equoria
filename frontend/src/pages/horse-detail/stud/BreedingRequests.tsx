@@ -23,6 +23,7 @@ import { useAnswerStudRequest, useStudRequests } from '@/hooks/api/useStuds';
 import type { StudRequest, StudRequestStatus } from '@/lib/api/studs';
 import { userMessageFor } from '@/lib/http/userMessage';
 import RequestAnswer from './RequestAnswer';
+import BusyStatus from '@/components/common/BusyStatus';
 import { useRestWhenGone } from '@/hooks/useRestWhenGone';
 import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
@@ -94,6 +95,7 @@ const Withdraw: React.FC<{
           {answer.running ? 'Withdrawing…' : 'Withdraw request'}
         </button>
       )}
+      <BusyStatus busy={!!answer.running} words="Withdrawing your request…" />
       {answer.isError && (
         <div className="tack-room__refusal">
           <InlineError message={requestAnswerRefusal(answer.error)} />
