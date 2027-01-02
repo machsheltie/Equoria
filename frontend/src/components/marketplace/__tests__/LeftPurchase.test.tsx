@@ -159,6 +159,15 @@ describe('a purchase left behind', () => {
     );
   });
 
+  it('says "not bought" after too many requests, which is a refusal (Equoria-ez4t9)', async () => {
+    const release = await buyBeauty(() =>
+      HttpResponse.json({ success: false, message: 'Slow' }, { status: 429 })
+    );
+    press('Choose Ivory Lullaby');
+    release();
+    await waitFor(() => expect(trouble()).toHaveTextContent('Elegant Beauty was not bought.'));
+  });
+
   it('says nothing here when the horse is still in the ring', async () => {
     const release = await buyBeauty(sold);
     release();

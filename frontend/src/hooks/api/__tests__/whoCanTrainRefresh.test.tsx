@@ -13,7 +13,7 @@
 import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
@@ -36,6 +36,7 @@ import { trainingQueryKeys, useTrainableHorses, useTrainHorse } from '../useTrai
 import { nextActionsKeys } from '../useNextActions';
 import { useBookVetAppointment } from '../useVet';
 import { useFeedHorse } from '../useFeedHorse';
+import { useGroomHorse } from '../useGroomCare';
 import { useBuyHorse } from '../useMarketplace';
 import { useBuyStoreHorse } from '../useHorseTrader';
 import { useAgeEveryHorse, useSetHorseAge } from '../useStaff';
@@ -242,6 +243,8 @@ describe('a failed press and who can train (Equoria-sqgjl)', () => {
   const unanswered = presses.flatMap((row) => [
     { ...row, failure: 'a 503', reply: failed(503) },
     { ...row, failure: 'no answer', reply: () => HttpResponse.error() },
+    // Too many requests: a read now would be limited too (Equoria-ez4t9).
+    { ...row, failure: 'a 429', reply: failed(429) },
   ]);
 
   it.each(unanswered)('$what: $failure marks them out of date without a read', async (row) => {
@@ -255,5 +258,64 @@ describe('a failed press and who can train (Equoria-sqgjl)', () => {
     const after = await press(row, failed(409));
 
     await waitFor(() => expect(after.reads()).toBe(2));
+  });
+});
+
+/**
+ * A lost answer may have spent coins or done the chore (Equoria-ez4t9): what shows
+ * them is marked out of date, and read once the pressed control is gone.
+ */
+describe('a lost answer and what is shown elsewhere (Equoria-ez4t9)', () => {
+  const lost = [
+    {
+      what: 'training',
+      shown: 'the coins',
+      queryKey: ['profile'],
+      path: 'training/train',
+      useChange: () => useTrainHorse('user-1'),
+      input: { horseId: 7, discipline: 'Dressage' },
+    },
+    {
+      what: 'grooming',
+      shown: 'Next Actions',
+      queryKey: nextActionsKeys.all,
+      path: 'grooms/care/7/groom',
+      useChange: () => useGroomHorse(7),
+      input: {},
+    },
+  ].flatMap((row) => [
+    {
+      ...row,
+      failure: 'a 503',
+      reply: () => HttpResponse.json({ message: 'Unavailable' }, { status: 503 }),
+    },
+    { ...row, failure: 'no answer', reply: () => HttpResponse.error() },
+  ]);
+
+  it.each(lost)('$what: $failure leaves $shown to be read later', async (row) => {
+    server.use(http.post(`${base}/api/v1/${row.path}`, row.reply));
+    const { client, wrapper } = setUp();
+    let reads = 0;
+    // What shows it stays on screen while the pressed control goes.
+    const shown = renderHook(
+      () => useQuery({ queryKey: row.queryKey, queryFn: async () => ++reads }),
+      { wrapper }
+    );
+    await waitFor(() => expect(shown.result.current.data).toBe(1));
+    const pressed = renderHook(() => row.useChange(), { wrapper });
+
+    await act(async () => {
+      // Each row passes its own hook's argument shape.
+      await expect(
+        (pressed.result.current.mutateAsync as (_input: unknown) => Promise<unknown>)(row.input)
+      ).rejects.toBeDefined();
+    });
+
+    expect(client.getQueryState(row.queryKey)?.isInvalidated).toBe(true);
+    expect(reads).toBe(1);
+
+    pressed.unmount();
+
+    await waitFor(() => expect(reads).toBe(2));
   });
 });

@@ -226,6 +226,25 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
     expect(held.reads).toBe(1);
   });
 
+  it('does not read while she is here after too many requests (Equoria-ez4t9)', async () => {
+    const held = stub();
+    server.use(
+      http.post(SHOE, () =>
+        HttpResponse.json({ success: false, message: 'Slow', data: null }, { status: 429 })
+      )
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+
+    await pressByKeyboard(userEvent.setup());
+
+    await screen.findByRole('alert');
+    for (const key of [['profile'], ['farrier', 'horses']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(held.reads).toBe(1);
+  });
+
   it('reads the list again and marks the balance after a refusal that is not a 409', async () => {
     const held = stub();
     server.use(

@@ -137,20 +137,28 @@ describe('Training Center when the server is down (Equoria-sqgjl)', () => {
     {
       what: 'a 503',
       statusCode: 503,
+      readStatus: 503,
       reply: () => HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status: 503 }),
     },
-    { what: 'no answer', statusCode: 0, reply: () => HttpResponse.error() },
+    { what: 'no answer', statusCode: 0, readStatus: 503, reply: () => HttpResponse.error() },
+    // Too many requests (Equoria-ez4t9): the next read is limited too.
+    {
+      what: 'a 429',
+      statusCode: 429,
+      readStatus: 429,
+      reply: () => HttpResponse.json({ message: 'Slow', status: 'error' }, { status: 429 }),
+    },
   ];
 
   /** The press takes, its answer does not arrive, and the list cannot be read until `back`. */
-  function serverGoesDown(reply: () => Response) {
+  function serverGoesDown({ reply, readStatus }: (typeof failures)[number]) {
     const state = { down: false, listReads: 0, back: () => void (state.down = false) };
     let trained = false;
     server.use(
       http.get(`${base}/api/v1/training/trainable/${userId}`, () => {
         state.listReads += 1;
         return state.down
-          ? HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status: 503 })
+          ? HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status: readStatus })
           : HttpResponse.json({ success: true, data: [filly(trained)] });
       }),
       http.post(`${base}/api/v1/training/train`, () => {
@@ -183,7 +191,7 @@ describe('Training Center when the server is down (Equoria-sqgjl)', () => {
     });
 
   it.each(failures)('keeps the popup and its message after $what', async (failure) => {
-    const down = serverGoesDown(failure.reply);
+    const down = serverGoesDown(failure);
     const queryClient = client();
     await pressTrain(queryClient);
 
@@ -202,7 +210,7 @@ describe('Training Center when the server is down (Equoria-sqgjl)', () => {
   });
 
   it.each(failures)('reads the list once the popup is closed after $what', async (failure) => {
-    const down = serverGoesDown(failure.reply);
+    const down = serverGoesDown(failure);
     const queryClient = client();
     await pressTrain(queryClient);
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
@@ -220,7 +228,7 @@ describe('Training Center when the server is down (Equoria-sqgjl)', () => {
   });
 
   it.each(failures)('reads the list on the next visit after $what', async (failure) => {
-    const down = serverGoesDown(failure.reply);
+    const down = serverGoesDown(failure);
     const queryClient = client();
     const view = await pressTrain(queryClient);
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
