@@ -210,7 +210,9 @@ test('removing a post is busy until the thread is read again, then rests on the 
     expect(line.sent).toBe(1);
 
     await openTools(3);
+    line.hold();
     await pressAndInsist(page, remove(3));
+    line.release();
     await expect(cards[3]).toHaveCount(0);
     await drawn(page);
     await expect(writer(2), 'focus on the post before the last one').toBeFocused();
