@@ -23,17 +23,26 @@ import { TransferLeadershipModal } from './TransferLeadershipModal';
 const club5 = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1/clubs/5`;
 const pageSize = 3;
 const president = { id: 'p-1', username: 'Rider 1' };
+/** The club's own fields as the server sends them (clubAnswerFields pins the names). */
 const club = {
   id: 5,
   name: 'Moonriders',
   type: 'discipline',
   category: 'Dressage',
   description: 'Night riders.',
+  leaderId: president.id,
   leader: president,
-  memberCount: 8,
   createdAt: '2026-01-01T00:00:00Z',
 };
-const membership = { id: 1, role: 'president', joinedAt: club.createdAt, club } as ClubMembership;
+/** As GET /clubs/mine sends it: the count of members is `_count`, not `memberCount`. */
+const membership = {
+  id: 1,
+  clubId: club.id,
+  userId: president.id,
+  role: 'president',
+  joinedAt: club.createdAt,
+  club: { ...club, _count: { members: 8 } },
+} as unknown as ClubMembership;
 const nobodyElse = 'No other members to transfer leadership to.';
 
 /** The ids of the club's members on the "server", and the cursors it was asked for. */
@@ -50,21 +59,27 @@ function answer(cursor: string | null) {
   const shown = from.slice(0, pageSize);
   const hasMore = from.length > pageSize;
   return HttpResponse.json({
-    club: {
-      ...club,
-      members: shown.map((id) => ({
-        id,
-        user: { id: `p-${playerOf[id] ?? id}`, username: `Rider ${playerOf[id] ?? id}` },
-        role: id === 1 ? 'president' : 'member',
-        joinedAt: club.createdAt,
-      })),
+    success: true,
+    data: {
+      club: {
+        ...club,
+        members: shown.map((id) => ({
+          id,
+          clubId: club.id,
+          userId: `p-${playerOf[id] ?? id}`,
+          role: id === 1 ? 'president' : 'member',
+          joinedAt: club.createdAt,
+          user: { id: `p-${playerOf[id] ?? id}`, username: `Rider ${playerOf[id] ?? id}` },
+        })),
+      },
+      pageInfo: { hasMore, nextCursor: hasMore ? String(shown.at(-1)) : null },
     },
-    pageInfo: { hasMore, nextCursor: hasMore ? String(shown.at(-1)) : null },
   });
 }
 
-const gone = () => HttpResponse.json({ message: 'Club not found' }, { status: 404 });
-const broken = () => HttpResponse.json({ message: 'boom' }, { status: 500 });
+const gone = () =>
+  HttpResponse.json({ success: false, message: 'Club not found' }, { status: 404 });
+const broken = () => HttpResponse.json({ success: false, message: 'boom' }, { status: 500 });
 const nextPageBroken = (cursor: string | null) => (cursor ? broken() : undefined);
 
 beforeEach(() => {
@@ -379,6 +394,7 @@ describe('TransferLeadershipModal: offline', () => {
 
 describe('TransferLeadershipModal: a list that changed', () => {
   const hasLeft = (name: string) => screen.queryByText(`${name} has left the club.`);
+  const notListed = (name: string) => screen.queryByText(`${name} is no longer on this list.`);
   const inWindow = () =>
     expect(screen.getByTestId('transfer-leadership-modal')).toContainElement(
       document.activeElement as HTMLElement
@@ -388,7 +404,7 @@ describe('TransferLeadershipModal: a list that changed', () => {
     const user = userEvent.setup();
     server.use(
       http.patch(`${club5}/transfer-leadership`, () =>
-        HttpResponse.json({ message: 'raw server words' }, { status })
+        HttpResponse.json({ success: false, message: 'raw server words' }, { status })
       )
     );
     open();
@@ -396,11 +412,15 @@ describe('TransferLeadershipModal: a list that changed', () => {
     await user.selectOptions(select()!, 'p-3');
     stored = [1, 2, 4, 5];
     await user.click(confirm());
+    // The window has no button that reloads, so the words ask for none.
     expect(
-      await screen.findByText(/^Leadership couldn't be transferred to that member\./)
+      await screen.findByText("Leadership couldn't be transferred to that member.")
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Reload/)).toBeNull();
     await shows(2, 4);
-    expect(hasLeft('Rider 3')).toBeInTheDocument();
+    // There are more pages: the page cannot know that Rider 3 has left.
+    expect(notListed('Rider 3')).toBeInTheDocument();
+    expect(hasLeft('Rider 3')).toBeNull();
     expect(confirm()).toBeDisabled();
   });
 
@@ -410,12 +430,26 @@ describe('TransferLeadershipModal: a list that changed', () => {
     await shows(2, 3);
     await user.selectOptions(select()!, 'p-3');
     expect(hasLeft('Rider 3')).toBeNull();
-    stored = [1, 2, 4, 5];
+    // Every member fits the page read, so the one missing has left.
+    stored = [1, 2, 4];
     await readAgain(queryClient);
     await shows(2, 4);
     expect(hasLeft('Rider 3')).toBeInTheDocument();
     await user.selectOptions(select()!, 'p-4');
     expect(hasLeft('Rider 3')).toBeNull();
+  });
+
+  it('does not say that a member who came back past the pages read has left', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    await userEvent.setup().selectOptions(select()!, 'p-3');
+    stored = [1, 2, 4, 5, 6, 7, 8, 9];
+    playerOf = { 9: 3 };
+    await readAgain(queryClient);
+    await shows(2, 4);
+    expect(notListed('Rider 3')).toBeInTheDocument();
+    expect(hasLeft('Rider 3')).toBeNull();
+    expect(confirm()).toBeDisabled();
   });
 
   it('says nobody left when the club itself is gone', async () => {
@@ -505,13 +539,36 @@ describe('TransferLeadershipModal: a list that changed', () => {
     await waitFor(inWindow);
   });
 
+  it.each([
+    ['a president alone in the club', [1]],
+    ['the others gone by then', [1, 2, 3]],
+  ])('keeps the keyboard in the window after Try Again: %s', async (_who, before) => {
+    stored = before;
+    const queryClient = open();
+    await waitFor(() => expect(confirm()).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Loading members' })).toBeNull()
+    );
+    instead = broken;
+    await readAgain(queryClient);
+    await waitFor(() => expect(mayBeOld()).toBeInTheDocument());
+    stored = [1];
+    instead = () => undefined;
+    await pressByKeyboard(tryAgain());
+    const words = await screen.findByText(nobodyElse);
+    await waitFor(() => expect(mayBeOld()).toBeNull());
+    // The part of the window that holds the words: nothing else is left to stand on.
+    await waitFor(() => expect(words.parentElement).toHaveFocus());
+  });
+
   it('says how many are shown each time more members came', async () => {
     open();
     await shows(2, 3);
-    expect(screen.queryByText(/^Showing /)).toBeNull();
+    expect(screen.queryByText(/ shown\.$/)).toBeNull();
     await pressByKeyboard(more());
-    expect(await screen.findByText('Showing 6 of 8 members.')).toHaveAttribute('role', 'status');
+    expect(await screen.findByText('5 members shown.')).toHaveAttribute('role', 'status');
     await pressByKeyboard(more());
-    expect(await screen.findByText('Showing 8 of 8 members.')).toBeInTheDocument();
+    expect(await screen.findByText('7 members shown.')).toBeInTheDocument();
+    expect(screen.queryByText(/undefined/)).toBeNull();
   });
 });
