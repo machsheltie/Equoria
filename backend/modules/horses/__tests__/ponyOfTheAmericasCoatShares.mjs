@@ -29,7 +29,10 @@ export const expected = {
     ['G_Gray g/g', 94],
     ['G_Gray G/g', 6],
     ['W_DominantWhite w/w', 99.5],
-    ['W_DominantWhite W20/w', 0.5],
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    ['W_DominantWhite W20/w', 0.4],
+    ['W_DominantWhite W20/W20', 0.1],
     ['LP_LeopardComplex lp/lp', 10],
     ['LP_LeopardComplex LP/lp', 55],
     ['LP_LeopardComplex LP/LP', 35],

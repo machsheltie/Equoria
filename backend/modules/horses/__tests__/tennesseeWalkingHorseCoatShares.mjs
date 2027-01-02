@@ -36,7 +36,10 @@ export const expected = {
     ['Rn_Roan rn/rn', 92],
     ['Rn_Roan Rn/rn', 8],
     ['W_DominantWhite w/w', 99.5],
-    ['W_DominantWhite W20/w', 0.5],
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    ['W_DominantWhite W20/w', 0.4],
+    ['W_DominantWhite W20/W20', 0.1],
     ['TO_Tobiano to/to', 85],
     ['TO_Tobiano TO/to', 15],
     ['O_FrameOvero n/n', 99.5],
