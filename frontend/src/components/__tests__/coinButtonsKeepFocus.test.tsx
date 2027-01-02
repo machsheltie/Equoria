@@ -69,7 +69,13 @@ function show(ui: React.ReactElement) {
 }
 
 /** A part of a page that a button opens as a window, closed by the window itself. */
-function Opened({ label, window }: { label: string; window: (_close: () => void) => JSX.Element }) {
+function Opened({
+  label,
+  window,
+}: {
+  label: string;
+  window: (_close: () => void) => React.JSX.Element;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -81,7 +87,7 @@ function Opened({ label, window }: { label: string; window: (_close: () => void)
   );
 }
 
-async function openWindow(label: string, window: (_close: () => void) => JSX.Element) {
+async function openWindow(label: string, window: (_close: () => void) => React.JSX.Element) {
   show(<Opened label={label} window={window} />);
   await userEvent.click(screen.getByRole('button', { name: label }));
   return () => screen.getByRole('button', { name: label, hidden: true });
@@ -100,6 +106,10 @@ interface Place {
   afterNo: () => HTMLElement;
   /** What the player may move to while it is busy. */
   other?: () => HTMLElement;
+  /** What a screen reader is told while it is busy. */
+  says: string;
+  /** The line arrives with its words, rather than standing empty before the press. */
+  arrives?: boolean;
 }
 
 // 1. Pay Groom / Pay Rider
@@ -117,6 +127,7 @@ async function payPlace(kind: 'groom' | 'rider'): Promise<Place> {
   return {
     button,
     line,
+    says: 'Sending the pay…',
     yes: () =>
       ok({
         weekEndsAt,
@@ -196,6 +207,7 @@ async function trainPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Sending your horse to train…',
     yes: trained,
     afterYes: () => screen.getByTestId('training-status-line'),
     afterNo: () => button,
@@ -213,7 +225,7 @@ const nimbus = {
   salePrice: 1_000,
   seller: 'Someone',
   imageUrl: '/golden.webp',
-  stats: { speed: 1, stamina: 2, agility: 3 },
+  stats: { speed: 1, stamina: 2, agility: 3, precision: 4, strength: 5, intelligence: 6 },
 };
 
 async function buyPlace(): Promise<Place> {
@@ -225,6 +237,7 @@ async function buyPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Buying the horse…',
     yes: () => ok({ horseName: 'Nimbus', salePrice: 1_000, newBalance: 4_000 }),
     afterYes: opener,
     afterNo: () => button,
@@ -266,6 +279,7 @@ async function enterPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Sending your entry…',
     yes: () => ok({ entryId: 1, horseId: 7, showId: 101, feePaid: 250 }),
     afterYes: opener,
     afterNo: () => screen.getByRole('alert'),
@@ -296,6 +310,7 @@ async function feePlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Saving the stud standing…',
     yes: () => ok({ studStatus: 'At Public Stud', studFee: 750 }),
     afterYes: () => button,
     afterNo: () => field,
@@ -309,6 +324,7 @@ async function offStudPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Saving the stud standing…',
     yes: () => ok({ studStatus: 'Not at Stud', studFee: 0 }),
     afterYes: () => button,
     afterNo: () => button,
@@ -351,6 +367,8 @@ async function answerPlace(choice: 'approve' | 'reject'): Promise<Place> {
   return {
     button,
     line,
+    says: 'Sending your answer…',
+    arrives: true,
     yes: () => {
       now.status = choice === 'approve' ? 'COMPLETED' : 'DECLINED';
       return ok({ requestId: 41 });
@@ -367,6 +385,7 @@ async function withdrawPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Withdrawing your request…',
     yes: () => {
       now.status = 'CANCELLED';
       return ok({ requestId: 41 });
@@ -394,6 +413,7 @@ async function listPlace(): Promise<Place> {
   return {
     button,
     line,
+    says: 'Listing your horse…',
     yes: () => ok({}),
     afterYes: opener,
     afterNo: () => field,
@@ -426,13 +446,18 @@ function dropFocus() {
 }
 
 /** Press by keyboard, then try again while it is busy. */
-async function pressAndInsist({ button, line }: Place, key: '{Enter}' | ' ') {
+async function pressAndInsist({ button, line, says, arrives }: Place, key: '{Enter}' | ' ') {
   const user = userEvent.setup();
+  // A live region is heard when its words change, so it stands on the page beforehand.
+  const standing = screen.queryAllByRole('status', { hidden: true });
   button.focus();
   await user.keyboard(key);
   await waitFor(() => expect(line.sent).toBe(1));
   await waitFor(() => expect(button).toBeDisabled());
   expect(button).toHaveAttribute('aria-busy', 'true');
+  const said = screen.getByText(says);
+  expect(said).toHaveAttribute('role', 'status');
+  if (!arrives) expect(standing).toContain(said);
   await user.keyboard('{Enter}');
   await user.keyboard(' ');
   fireEvent.click(button);
@@ -488,7 +513,12 @@ describe.each(places)('$name', ({ open, closes }) => {
       const other = (place.other ?? elsewhere)();
       other.focus();
       place.line.answer(answer === 'yes' ? place.yes() : (place.no?.() ?? refused()));
-      await waitFor(() => expect(place.button.getAttribute('aria-busy')).toBeNull());
+      // An answer may take the button away, and a button that has gone keeps what it said.
+      await waitFor(() =>
+        expect(place.button.isConnected && place.button.hasAttribute('aria-busy')).toBe(false)
+      );
+      if (answer === 'yes') await waitFor(() => expect(place.afterYes()).toBeInTheDocument());
+      expect(screen.queryByText(place.says)).not.toBeInTheDocument();
       await settle();
       expect(other).toHaveFocus();
     }
