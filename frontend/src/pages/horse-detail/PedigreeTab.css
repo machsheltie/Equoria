@@ -617,9 +617,9 @@
 
 /* ── Narrow screens: the pages stack ───────────────────────────────────── */
 
-/* Below 1024 px at normal text; counted in text size, so large text stacks them
-   on wider screens too. */
-@media (max-width: 63.99em) {
+/* Below 1024 px, and a little above it with large text (36em is 576 px at normal
+   text), where "Generations" does not fit across half a book. */
+@media (max-width: 1023px), (max-width: 36em) {
   .studbook {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;

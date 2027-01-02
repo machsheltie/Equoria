@@ -4,10 +4,10 @@
  * Its side-by-side parts began at a width in pixels, so large text was squeezed
  * into them: words broke in two, body part names ran into their ratings, and the
  * names of the ten stats, the training choices and the studbook's second title
- * ran out of their boxes. They now begin at the same normal-size width counted in
- * text size, so fewer columns at double text and no change at normal text. The
- * temperament guide was measured too and was not broken. The server's answers
- * are given.
+ * ran out of their boxes. Their widths now count in text size too, so there are
+ * fewer columns where double text needs the room and no change at normal text.
+ * The temperament guide was measured too and was not broken. The server's
+ * answers are given.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { setTextSize } from './helpers/rosterPage';
@@ -96,7 +96,7 @@ for (const width of [768, 1024, 1280]) {
   test(`the training choices read at ${width} wide with double text`, async ({ page }) => {
     await open(page, width, 32, usualAnswers());
     await page.getByRole('tab', { name: 'Training', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Steeplechase/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Select Steeplechase/ })).toBeVisible();
     expect(await misfits(page, '.discipline-picker__groups')).toEqual([]);
   });
 
