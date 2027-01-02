@@ -2,6 +2,10 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Dun (Equoria-iv7um, 2027-01-01): about 1 in 200 new horses, 0.005. Before: 0.04, with no source. Owner ruling Q-DESK-969 A (a
+-- gene known only from a lab study: about 1 in 200, never more) is worded for adding a gene; using it to lower one is our reading.
+-- A lab study found dun in the Welsh Pony, section not stated (PMC9498372), and the New Zealand society calls it "incredibly
+-- rare in the Welsh breed". The allowed pairs stay. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Welsh Cob Section D', 'Combined Driving', $json${
   "allowedAlleles": {
@@ -84,10 +88,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Cr/Cr": 0.01
     },
     "D_Dun": {
-      "D/nd1": 0.04,
+      "D/nd1": 0.005,
       "nd1/nd1": 0.1,
       "nd1/nd2": 0.15,
-      "nd2/nd2": 0.71
+      "nd2/nd2": 0.745
     },
     "Z_Silver": {
       "n/n": 1

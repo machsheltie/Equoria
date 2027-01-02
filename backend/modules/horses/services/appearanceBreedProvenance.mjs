@@ -172,7 +172,8 @@ const provenanceRules = Object.freeze({
   // q327 — KIT W1–W39 (no W29, no W36) & cis haplotypes
   KIT_W1: documentedRule(['Freiberger']),
   KIT_W2: documentedRule(['Thoroughbred']),
-  KIT_W3: documentedRule(['Arabian'], { gameplayOnlyBreeds: ['Quarab'] }),
+  // Equoria-fyw3w (Q-DESK-813): the Welara may carry it because its Arabian parent breed does.
+  KIT_W3: documentedRule(['Arabian'], { gameplayOnlyBreeds: ['Quarab', 'Welara'] }),
   KIT_W4: documentedRule(['Camarillo White Horse', 'Camarillo White']),
   KIT_W5: documentedRule(['Thoroughbred']),
   KIT_W6: documentedRule(['Thoroughbred']),
