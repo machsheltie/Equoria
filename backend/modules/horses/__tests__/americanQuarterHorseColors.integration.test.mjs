@@ -95,6 +95,10 @@ const replayed = {
   alleleWeights: {
     ...profile.alleleWeights,
     A_Agouti: { 'a/a': 0.395, 'A/a': 0.308, 'A/A': 0.1408, 'A/At': 0.0704, 'At/At': 0.0088, 'At/a': 0.077 },
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+    // this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+    W_DominantWhite: { 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.003 },
+    SW_SplashWhite: { 'n/n': 0.955, 'SW1/n': 0.03, 'SW2/n': 0.005, 'SW3/n': 0.005, 'SW6/n': 0.005 },
   },
   appearanceTendencyMeans: {
     ...profile.appearanceTendencyMeans,
@@ -144,16 +148,25 @@ describe('American Quarter Horse colors in the real database (Equoria-0r2eu)', (
       'A+/a': 0.0031,
     });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.003 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(alleleWeights.W_DominantWhite).toEqual({
+      'w/w': 0.987,
+      'W10/w': 0.005,
+      'W22/w': 0.005,
+      'W20/w': 0.0024,
+      'W20/W20': 0.0006,
+    });
     expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
     // Equoria-izb82 (Q-DESK-1040 C): 0.93 and 0.07 before migration 20261223211000. This file's own migration never wrote it.
     expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
     expect(alleleWeights.SW_SplashWhite).toEqual({
       'n/n': 0.955,
-      'SW1/n': 0.03,
+      'SW1/n': 0.029,
       'SW2/n': 0.005,
       'SW3/n': 0.005,
       'SW6/n': 0.005,
+      'SW1/SW1': 0.001,
     });
     expect(allowedAlleles.W_DominantWhite).not.toContain('W4/w');
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 545, status: 'derived' });

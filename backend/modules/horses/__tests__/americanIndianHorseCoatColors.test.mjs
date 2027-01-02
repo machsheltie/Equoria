@@ -108,6 +108,10 @@
  * line above that says otherwise.
  * Sample size: Leopard is now 59.525% of the leopard stream, and 0.15 points at 4 sampling deviations needs
  * 1,713,262 rolls for that, so the stream has 1,750,000 (was 900,000). No tolerance changed.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract: W20 and
+ * Splash White 1 in one copy only in a new horse (0.5 and 5 percent). New contract: 0.4 and 0.1 percent for W20, 4.9 and 0.1
+ * for Splash White 1; no more horses carry either gene, and no share of a name, a family or a pattern moves.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -286,7 +290,7 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
 
   it('drops W4, keeps W20 and every other listed pair, and adds no lethal pair', () => {
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'], W_DominantWhite: ['W4/W4'] });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       for (const pair of pairs) {

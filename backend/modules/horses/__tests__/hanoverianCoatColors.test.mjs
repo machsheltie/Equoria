@@ -13,6 +13,10 @@
  *   solid coat name with W20 vs w/w, non-Grey: identical, paired rolls with a fixed 0.5 draw (2,000), exact
  * (Grey is left out: a new horse rolls its Grey name (Equoria-j6cg4), so it is not a solid coat name to compare.)
  * The other loci, markings and shade tables are asserted as hard-coded constants (this bead changes none of them).
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * one copy only in a new horse. New contract: a fifth of the carriers have two copies; no more horses carry it, and no coat
+ * share moves. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -63,17 +67,18 @@ describe('Hanoverian horse one-copy W20 (Equoria-dlqfy)', () => {
   });
 
   it('stores the new list and weights exactly', () => {
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
   });
 
-  it('rolls only listed genotypes, never two W20 copies', () => {
+  it('rolls only listed genotypes, and two W20 copies on 1 in 1,000 horses', () => {
     expect(offList).toBe(0);
-    expect(counts.get('W20/W20') ?? 0).toBe(0);
+    // 4.2 sampling deviations of 0.1 percent in this stream.
+    expect(Math.abs(((counts.get('W20/W20') ?? 0) / rolls) * 100 - 0.1)).toBeLessThan(0.021);
   });
 
-  it('rolls one-copy W20 on 1 in 200 horses (was none)', () => {
-    expect(Math.abs(((counts.get('W20/w') ?? 0) / rolls) * 100 - 0.5)).toBeLessThan(0.06);
+  it('rolls one-copy W20 on 1 in 250 horses (was none)', () => {
+    expect(Math.abs(((counts.get('W20/w') ?? 0) / rolls) * 100 - 0.4)).toBeLessThan(0.06);
   });
 
   it('keeps the coat name: W20 only adds white', () => {

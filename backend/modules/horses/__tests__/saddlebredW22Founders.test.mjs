@@ -4,6 +4,10 @@
  * Old contract: W22/w on 0.5% of new horses, a white coat. New contract: no new horse starts with W22, because no horse
  * of the breed is typed with it (Q-DESK-760, 681 A). W22/w stays allowed: a horse that already carries it still passes it
  * on, and its white foals keep their name and portrait. W20 stays at 1 in 100.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * W20 in one copy only, on 1 percent of new horses. New contract: 0.9 percent have one copy and 0.1 percent two; as many horses
+ * as before carry it, and two copies make no white horse either.
  */
 import { describe, it, expect } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -30,8 +34,12 @@ describe('American Saddlebred W22 (Equoria-3kb0q)', () => {
       }
     }
     expect(white).toBe(0);
-    expect([...pairs.keys()].sort()).toEqual(['W20/w', 'w/w']);
-    expect(misses(pairs, [['W20/w', 1]], rolls, 0.15)).toEqual([]);
+    expect([...pairs.keys()].sort()).toEqual(['W20/W20', 'W20/w', 'w/w']);
+    const shares = [
+      ['W20/w', 0.9],
+      ['W20/W20', 0.1],
+    ];
+    expect(misses(pairs, shares, rolls, 0.15)).toEqual([]);
   });
 
   it('still lets a W22 parent have a W22 foal, and never a W22/W22 one', () => {

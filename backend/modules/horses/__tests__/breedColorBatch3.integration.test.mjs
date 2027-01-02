@@ -277,9 +277,21 @@ const beforeBatchSix = {
   Senner: { G_Gray: { 'g/g': 0.65, 'G/g': 0.35 } },
   'Spanish Jennet': { SB1_Sabino1: { 'n/n': 0.9, 'SB1/n': 0.1 } },
 };
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract: the
+// W20 entries of these two breeds are today's seed. New contract: a later migration sells two copies, so this one still writes
+// the values of its own time. The live rows are checked in foalColorsAreSold.integration.test.mjs.
+const beforeDoubleW20 = {
+  'Rocky Mountain': {
+    allowedAlleles: { W_DominantWhite: ['w/w', 'W20/w'] },
+    alleleWeights: { W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+  },
+  'American Saddlebred': { alleleWeights: { W_DominantWhite: { 'w/w': 0.99, 'W20/w': 0.01 } } },
+};
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
   Object.assign(profile.alleleWeights, copyOf(beforeBatchSix[breed] ?? {}));
+  Object.assign(profile.alleleWeights, copyOf(beforeDoubleW20[breed]?.alleleWeights ?? {}));
+  Object.assign(profile.allowedAlleles, copyOf(beforeDoubleW20[breed]?.allowedAlleles ?? {}));
   return profile;
 };
 

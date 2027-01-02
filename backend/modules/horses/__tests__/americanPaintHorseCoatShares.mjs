@@ -336,7 +336,10 @@ export const genotypeShares = [
   ['W_DominantWhite', 'w/w', 94.1],
   ['W_DominantWhite', 'W10/w', 0.4],
   ['W_DominantWhite', 'W22/w', 0.5],
-  ['W_DominantWhite', 'W20/w', 5],
+  // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing these rows). Old contract:
+  // one copy only in a new horse. New contract: some carriers have two; no more horses carry it, and no coat share moves.
+  ['W_DominantWhite', 'W20/w', 4.9],
+  ['W_DominantWhite', 'W20/W20', 0.1],
   ['TO_Tobiano', 'to/to', 62],
   ['TO_Tobiano', 'TO/to', 32],
   ['TO_Tobiano', 'TO/TO', 6],
@@ -345,7 +348,8 @@ export const genotypeShares = [
   ['SB1_Sabino1', 'n/n', 99.5],
   ['SB1_Sabino1', 'SB1/n', 0.5],
   ['SW_SplashWhite', 'n/n', 83.5],
-  ['SW_SplashWhite', 'SW1/n', 10],
+  ['SW_SplashWhite', 'SW1/n', 9.74],
+  ['SW_SplashWhite', 'SW1/SW1', 0.26],
   ['SW_SplashWhite', 'SW2/n', 5],
   ['SW_SplashWhite', 'SW3/n', 0.5],
   ['SW_SplashWhite', 'SW5/n', 0.5],

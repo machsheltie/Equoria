@@ -163,6 +163,10 @@ function priorProfile(breed) {
 // (double_creams_part_two) lets a new horse have two; this one still writes the values recorded here.
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
+  if (breed === 'American Warmblood') {
+    // The same ruling: a later migration sells two W20 copies, and this one still writes one copy only.
+    profile.alleleWeights.W_DominantWhite = { 'w/w': 0.992, 'W20/w': 0.004, 'W22/w': 0.004 };
+  }
   if (breed === 'Zangersheide') {
     profile.allowedAlleles.Cr_Cream = ['n/n', 'n/Cr'];
     profile.alleleWeights.Cr_Cream = { 'n/n': 0.995, 'n/Cr': 0.005 };

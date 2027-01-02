@@ -2,12 +2,16 @@
  * The migration that lowers Sabino 1 in two breeds and raises W20 in one, against the real database (Equoria-izb82,
  * Equoria-tm7x6).
  *
- * The two rows equal their seed files, and the data-only migration 20261223211000_quarter_horse_paint_sabino_and_paint_w20
- * turns the two prior rows into those seeds, twice over, without touching another row or another key. Both contracts are
+ * The two rows equal their seed files. The data-only migration 20261223211000_quarter_horse_paint_sabino_and_paint_w20
+ * turns the two prior rows into what it wrote, twice over, without touching another row or another key. Both contracts are
  * typed here, never derived from today's seed.
  *
  * Rulings: Q-DESK-1040 C (Sabino 1 straight down to about 1 founder in 200), Q-DESK-1041 A (W20 one small step up). Splash
  * White is not part of either. Real database (equoria_test or a private lane), real SQL, no mocks.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old
+ * contract: W20 and Splash White 1 in one copy only, and this migration ends at today's seed. New contract: some carriers have
+ * two copies, written by a later migration, so this one ends at the W20 weights of its own time.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
@@ -43,13 +47,28 @@ const old = {
 const approved = {
   'American Quarter Horse': {
     SB1_Sabino1: sabino(0.995, 0.005),
-    W_DominantWhite: { 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.003 },
-    SW_SplashWhite: { 'n/n': 0.955, 'SW1/n': 0.03, 'SW2/n': 0.005, 'SW3/n': 0.005, 'SW6/n': 0.005 },
+    W_DominantWhite: { 'w/w': 0.987, 'W10/w': 0.005, 'W22/w': 0.005, 'W20/w': 0.0024, 'W20/W20': 0.0006 },
+    SW_SplashWhite: {
+      'n/n': 0.955,
+      'SW1/n': 0.029,
+      'SW2/n': 0.005,
+      'SW3/n': 0.005,
+      'SW6/n': 0.005,
+      'SW1/SW1': 0.001,
+    },
   },
   'American Paint Horse': {
     SB1_Sabino1: sabino(0.995, 0.005),
-    W_DominantWhite: paintWhite(0.941, 0.05),
-    SW_SplashWhite: { 'n/n': 0.835, 'SW1/n': 0.1, 'SW2/n': 0.05, 'SW3/n': 0.005, 'SW5/n': 0.005, 'SW6/n': 0.005 },
+    W_DominantWhite: { ...paintWhite(0.941, 0.049), 'W20/W20': 0.001 },
+    SW_SplashWhite: {
+      'n/n': 0.835,
+      'SW1/n': 0.0974,
+      'SW2/n': 0.05,
+      'SW3/n': 0.005,
+      'SW5/n': 0.005,
+      'SW6/n': 0.005,
+      'SW1/SW1': 0.0026,
+    },
   },
 };
 
@@ -60,6 +79,15 @@ function priorProfile(breed) {
   const previous = JSON.parse(JSON.stringify(seeds[breed].profile));
   Object.assign(previous.alleleWeights, old[breed]);
   return previous;
+}
+
+// What this migration leaves behind: the seed, with the Paint Horse's W20 as this migration wrote it.
+function replayed(breed) {
+  const written = JSON.parse(JSON.stringify(seeds[breed].profile));
+  if (breed === 'American Paint Horse') {
+    written.alleleWeights.W_DominantWhite = paintWhite(0.941, 0.05);
+  }
+  return written;
 }
 
 const inOrder = rows => [...rows].sort((a, b) => a.id - b.id);
@@ -88,7 +116,7 @@ describe('the Sabino 1 and W20 migration in the real database', () => {
     expect(statements[0]).not.toContain('"horses"');
   });
 
-  it.each(breeds)('%s: the database row is the seed file, with the approved weights and splash unchanged', breed => {
+  it.each(breeds)('%s: the database row is the seed file, with the approved weights', breed => {
     const row = rows.find(({ name }) => name === breed);
     expect(row).toBeDefined();
     expect(row.breedGeneticProfile).toEqual(seeds[breed].profile);
@@ -98,7 +126,7 @@ describe('the Sabino 1 and W20 migration in the real database', () => {
     }
   });
 
-  it('turns the two old rows into the seeds, changes nothing on a second run, and leaves other rows alone', async () => {
+  it('turns the two old rows into what it wrote, changes nothing on a second run, and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       const other = priorProfile('American Paint Horse');
@@ -107,7 +135,7 @@ describe('the Sabino 1 and W20 migration in the real database', () => {
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
       }
       const wanted = [
-        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: seeds[name].profile })),
+        ...breeds.map((name, id) => ({ id, name, breedGeneticProfile: replayed(name) })),
         { id: breeds.length, name: 'Another Breed', breedGeneticProfile: other },
       ];
       for (const changed of [breeds.length, 0]) {

@@ -28,6 +28,11 @@
  *
  * Each tolerance is at least 5 standard deviations of the sampling error of its stream (400000 rolls, sd 0.011 points
  * at 0.5 per cent). Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract: W20
+ * and Leopard Complex in one copy only in a new horse, and only a one-copy horse has a leopard name. New contract: a fifth of
+ * the carriers have two copies, and every carrier has a leopard name with a shade set; no more horses carry either gene. This
+ * replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -94,7 +99,7 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
       if (phenotype.colorName === 'Dominant White') {
         plainDominantWhite++;
       }
-      const lpCarrier = genotype.LP_LeopardComplex === 'LP/lp';
+      const lpCarrier = genotype.LP_LeopardComplex !== 'lp/lp';
       if (leopardNames.includes(phenotype.colorName) && !lpCarrier) {
         leopardNameNotCarrier++;
       }
@@ -156,16 +161,17 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
     expect(phenotype.colorName).toBe('Classic Champagne');
   });
 
-  it('stores one-copy Leopard Complex exactly and rolls it on 1 in 200 horses (was none), never LP/LP', () => {
-    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
-    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
+  it('stores Leopard Complex exactly and rolls it on 1 in 200 horses (was none), a fifth of them LP/LP', () => {
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp', 'LP/LP']);
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.004, 'LP/LP': 0.001 });
     expect(Object.keys(profile.shadeBias)).toEqual(expect.arrayContaining(shadeTableNames));
     expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 });
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1.0);
-    expect(counts.get('lp:LP/LP') ?? 0).toBe(0);
-    expect(Math.abs(share(counts.get('lp:LP/lp') ?? 0) - 0.5)).toBeLessThan(0.06);
+    // 4.2 sampling deviations of 0.1 percent in this stream.
+    expect(Math.abs(share(counts.get('lp:LP/LP') ?? 0) - 0.1)).toBeLessThan(0.021);
+    expect(Math.abs(share(counts.get('lp:LP/lp') ?? 0) - 0.4)).toBeLessThan(0.06);
   });
 
   it('rolls the hidden full-spots gene on 1 in 200 founders, never double (Q-DESK-790 A; was 1 in 2)', () => {
@@ -173,7 +179,7 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
     expect(Math.abs(share(counts.get('patn1:PATN1/patn1') ?? 0) - 0.5)).toBeLessThan(0.06);
   });
 
-  it('shows a Leopard-complex name only on a one-copy carrier, and a carrier shows one with a shade set', () => {
+  it('shows a Leopard-complex name only on a carrier, and a carrier shows one with a shade set', () => {
     expect(leopardNameNotCarrier).toBe(0);
     expect(leopardCarrierShown).toBeGreaterThan(0);
     expect(leopardCarrierBadName).toBe(0);
@@ -191,8 +197,9 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20', 'W22/w']);
     expect(profile.alleleWeights.W_DominantWhite).toEqual({
       'w/w': 0.992,
-      'W20/w': 0.004,
+      'W20/w': 0.0032,
       'W22/w': 0.004,
+      'W20/W20': 0.0008,
     });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.44, 'E/E': 0.28 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.88, 'n/Cr': 0.1, 'Cr/Cr': 0.02 });

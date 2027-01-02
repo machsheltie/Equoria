@@ -144,7 +144,14 @@ const withEarlierVarnishRoan = () => ({
 // Right after the Leopard migration (20261217760000) Pattern 1 stood at 0.5; the Pattern 1 migration moves it to the seed.
 const afterLeopardMigration = () => ({
   ...withEarlierVarnishRoan(),
-  alleleWeights: { ...profile.alleleWeights, PATN1_Pattern1: { 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 } },
+  // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+  // this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+  allowedAlleles: { ...profile.allowedAlleles, LP_LeopardComplex: ['lp/lp', 'LP/lp'] },
+  alleleWeights: {
+    ...profile.alleleWeights,
+    LP_LeopardComplex: { 'lp/lp': 0.995, 'LP/lp': 0.005 },
+    PATN1_Pattern1: { 'patn1/patn1': 0.5, 'PATN1/patn1': 0.5 },
+  },
 });
 const profileAfterMigration = () => ({
   ...profile,
@@ -189,10 +196,12 @@ describe('American Warmblood in the real database (Equoria-emkrd)', () => {
     expect(allowedAlleles.Prl_Pearl).toEqual(['n/n']);
   });
 
-  it('stores one-copy Leopard Complex at 1 in 200 with its three shade sets (Q-DESK-784 A)', () => {
+  it('stores Leopard Complex at 1 in 200 with its three shade sets (Q-DESK-784 A)', () => {
     const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
-    expect(allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
-    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp', 'LP/LP']);
+    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.004, 'LP/LP': 0.001 });
     expect(shadeBias['Fewspot Leopard']).toEqual({ porcelain: 0.6, frosted: 0.4 });
     expect(allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
     expect(alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 });

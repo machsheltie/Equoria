@@ -42,6 +42,13 @@ const priorProfile = () => {
   return previous;
 };
 
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+const replayed = {
+  ...profile,
+  alleleWeights: { ...profile.alleleWeights, W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+};
+
 describe('American Indian Horse colors in the real database (Equoria-eawdh)', () => {
   let row;
 
@@ -71,12 +78,14 @@ describe('American Indian Horse colors in the real database (Equoria-eawdh)', ()
 
   it('stores the approved weights, with W4 and rabicano gone', () => {
     const { alleleWeights, allowedAlleles, booleanModifiersPrevalence } = row.breedGeneticProfile;
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
     expect(booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.12, pangare: 0.1, rabicano: 0 });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -88,7 +97,7 @@ describe('American Indian Horse colors in the real database (Equoria-eawdh)', ()
         }
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: replayed },
           { name: 'otherBreed', breedGeneticProfile: priorProfile() },
         ]);
       }

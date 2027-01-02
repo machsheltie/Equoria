@@ -120,11 +120,13 @@ describe('American Saddlebred silver in the real database (Equoria-ml2mc)', () =
     expect(stored.shadeBias['Seal Buckskin']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
     expect(stored.shadeBias['Ivory Champagne']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
     expect(stored.shadeBias['Silver Bay']).toBeDefined();
-    // The six plain Seal Brown shades and W20 is as it was.
+    // The six plain Seal Brown shades.
     expect(Object.keys(stored.shadeBias['Seal Brown'])).toHaveLength(6);
     // Old contract: w/w 0.985, W20/w 0.01, W22/w 0.005. New contract (Equoria-3kb0q, Q-DESK-760): no new horse starts with
     // W22, because no horse of the breed is typed with it; its share goes back to w/w.
-    expect(stored.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.99, 'W20/w': 0.01 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(stored.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.99, 'W20/w': 0.009, 'W20/W20': 0.001 });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

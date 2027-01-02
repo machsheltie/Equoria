@@ -24,6 +24,10 @@
  * tolerance is at least 4 sampling deviations (Grey 4.07, the carrier rates 4.8 to 9) and at most 0.3
  * points. Breeding keeps any non-lethal genotype whose alleles belong to the breed, so these are starting
  * rolls only.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old
+ * contract: two W20 copies are left out of new horses. New contract: 0.1 percent have two, taken from the 2.47 percent with one
+ * copy, so as many horses as before carry W20. Two copies make no white horse either.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,8 +87,13 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
   it('reads the Arabian seed and pins the carrier weights', () => {
     expect(name).toBe('Arabian');
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9733, 'W3/w': 0.002, 'W20/w': 0.0247 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({
+      'w/w': 0.9733,
+      'W3/w': 0.002,
+      'W20/w': 0.0237,
+      'W20/W20': 0.001,
+    });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w', 'W20/W20']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 1 });
@@ -111,10 +120,11 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
     expect(met).toEqual([['O_FrameOvero:n/n', rolls]]);
   });
 
-  it('rolls one-copy W20 on 2.47 percent of starters and W3 on 0.2 percent, and no two-copy W20', () => {
-    near('W20/w', genotypePercent('W_DominantWhite:W20/w'), 2.47, 0.15);
+  it('rolls one-copy W20 on 2.37 percent of starters, two copies on 0.1 percent and W3 on 0.2 percent', () => {
+    near('W20/w', genotypePercent('W_DominantWhite:W20/w'), 2.37, 0.15);
     near('W3/w', genotypePercent('W_DominantWhite:W3/w'), 0.2, 0.05);
-    expect(stream.genotypes.has('W_DominantWhite:W20/W20')).toBe(false);
+    // 4.2 sampling deviations of 0.1 percent in this stream.
+    near('W20/W20', genotypePercent('W_DominantWhite:W20/W20'), 0.1, 0.021);
   });
 
   it('keeps W20 from making a white horse: only the W3 carriers roll white (0.2 percent)', () => {

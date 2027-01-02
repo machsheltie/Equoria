@@ -35,6 +35,14 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   'Hanoverian horse.txt',
 );
 
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+const written = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, W_DominantWhite: ['w/w', 'W20/w'] },
+  alleleWeights: { ...profile.alleleWeights, W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+};
+
 // The row as it stood before this bead (the old contract): W20 locked out.
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
@@ -67,10 +75,12 @@ describe('Hanoverian horse in the real database (Equoria-dlqfy)', () => {
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores one-copy W20 at 1 in 200 and nothing else new', () => {
+  it('stores W20 at 1 in 200, a fifth of them with two copies, and nothing else new', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
-    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(allowedAlleles.TO_Tobiano).toEqual(['to/to']);
   });
@@ -84,7 +94,7 @@ describe('Hanoverian horse in the real database (Equoria-dlqfy)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: written },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -101,8 +111,8 @@ describe('Hanoverian horse in the real database (Equoria-dlqfy)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.W_DominantWhite).toEqual(profile.alleleWeights.W_DominantWhite);
-      expect(result.breedGeneticProfile.allowedAlleles.W_DominantWhite).toEqual(profile.allowedAlleles.W_DominantWhite);
+      expect(result.breedGeneticProfile.alleleWeights.W_DominantWhite).toEqual(written.alleleWeights.W_DominantWhite);
+      expect(result.breedGeneticProfile.allowedAlleles.W_DominantWhite).toEqual(written.allowedAlleles.W_DominantWhite);
     });
   });
 

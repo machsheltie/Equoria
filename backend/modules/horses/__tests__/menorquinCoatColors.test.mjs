@@ -249,7 +249,9 @@ describe('Menorquin horse coat colors and white markings (Equoria-27npk)', () =>
     }
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w 1. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.6, faded: 0.4 });
     expect(profile.shadeBias['Seal Brown']).toEqual(
       Object.fromEntries(['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(key => [key, 0.167])),

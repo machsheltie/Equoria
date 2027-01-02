@@ -26,6 +26,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old
+ * contract: W20/W20 only by breeding. New contract: 0.1 percent of new horses have two copies and 0.9 percent one; as many as
+ * before carry W20, and no coat share moves. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -161,10 +165,11 @@ describe('Clydesdale coat colors (Equoria-63q08)', () => {
     near(['Fading Black'], 8.37, 0.15);
   });
 
-  it('starts W20/w at 1.0 of 100 founders (rare default per Q-DESK-752), W20/W20 never, and no Sabino 1 carrier', () => {
-    expect(Math.abs((whites['W20/w'] / whiteRolls) * 100 - 1.0)).toBeLessThan(0.07);
+  it('starts W20 at 1.0 of 100 founders (rare default per Q-DESK-752), a tenth of them W20/W20, and no Sabino 1 carrier', () => {
+    expect(Math.abs((whites['W20/w'] / whiteRolls) * 100 - 0.9)).toBeLessThan(0.07);
     expect(Math.abs((whites['w/w'] / whiteRolls) * 100 - 99.0)).toBeLessThan(0.07);
-    expect(whites['W20/W20']).toBe(0);
+    // 4.2 sampling deviations of 0.1 percent in this stream.
+    expect(Math.abs((whites['W20/W20'] / whiteRolls) * 100 - 0.1)).toBeLessThan(0.021);
     expect(sabinoCarriers).toBe(0);
   });
 

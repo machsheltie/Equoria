@@ -50,6 +50,13 @@ const priorProfile = () => {
   return previous;
 };
 
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+const written = {
+  ...profile,
+  alleleWeights: { ...profile.alleleWeights, W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005, 'W20/W20': 0 } },
+};
+
 describe('Finnhorse in the real database (Equoria-3x5ap)', () => {
   let row;
 
@@ -77,10 +84,12 @@ describe('Finnhorse in the real database (Equoria-3x5ap)', () => {
     expect(allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
     expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005, 'W20/W20': 0 });
-    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.03 });
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: W20,
+    // Splash White 1 and Cream in one copy only. New contract: some carriers have two; no more horses carry any of them.
+    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.94, 'Z/n': 0.06 });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.029, 'Cr/Cr': 0.001 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.97, 'Rn/rn': 0.03 });
     expect(markingBias.face).toEqual({ none: 0.3, star: 0.24, strip: 0.16, blaze: 0.16, snip: 0.14 });
@@ -92,6 +101,7 @@ describe('Finnhorse in the real database (Equoria-3x5ap)', () => {
     const rng = seededRng(37501);
     let sabino = 0;
     let w20 = 0;
+    let doubleW20 = 0;
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(row.breedGeneticProfile, rng);
       if (genotype.SB1_Sabino1 !== 'n/n') {
@@ -100,11 +110,18 @@ describe('Finnhorse in the real database (Equoria-3x5ap)', () => {
       if (genotype.W_DominantWhite === 'W20/w') {
         w20++;
       }
-      expect(['w/w', 'W20/w']).toContain(genotype.W_DominantWhite);
+      if (genotype.W_DominantWhite === 'W20/W20') {
+        doubleW20++;
+      }
+      expect(['w/w', 'W20/w', 'W20/W20']).toContain(genotype.W_DominantWhite);
     }
     expect(sabino).toBe(0);
-    const p = 0.005;
-    expect(Math.abs(w20 / rolls - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / rolls));
+    for (const [carriers, p] of [
+      [w20, 0.004],
+      [doubleW20, 0.001],
+    ]) {
+      expect(Math.abs(carriers / rolls - p)).toBeLessThan(4 * Math.sqrt((p * (1 - p)) / rolls));
+    }
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
@@ -116,7 +133,7 @@ describe('Finnhorse in the real database (Equoria-3x5ap)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: written },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
