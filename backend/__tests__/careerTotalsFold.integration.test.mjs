@@ -262,6 +262,18 @@ describe('what counts', () => {
     const subjects = subjectsOf(one, two);
     expect(await stored(subjects)).toEqual(await countedInFull(subjects));
   }, 60_000);
+
+  it('the totals and the mark are written by one transaction', async () => {
+    const [entrant] = await entrants(1);
+    await settled(entrant);
+    await foldCareerTotals();
+    const writers = await prisma.$queryRaw`
+      SELECT xmin::text AS "writer" FROM "careerTotalsMark"
+      UNION ALL SELECT xmin::text FROM "playerCareerTotals" WHERE "playerId" = ${entrant.owner.id}
+      UNION ALL SELECT xmin::text FROM "horseCareerTotals" WHERE "horseId" = ${entrant.horse.id}
+      UNION ALL SELECT xmin::text FROM "horseEntrantPrizes" WHERE "horseId" = ${entrant.horse.id}`;
+    expect(writers).toEqual(Array(4).fill(writers[0]));
+  }, 60_000);
 });
 
 describe('beside settlements still under way', () => {
