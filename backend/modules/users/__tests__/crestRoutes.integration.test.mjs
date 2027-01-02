@@ -83,8 +83,15 @@ describe('crest routes: sign-in required', () => {
     ['get', '/api/v1/crest'],
     ['put', '/api/v1/crest'],
   ])('%s %s without a token is refused', async (method, path) => {
-    const res = await request(app)[method](path).set('Origin', ORIGIN).send();
-    expect([401, 403]).toContain(res.status);
+    // Valid signed-out CSRF credentials, so the CSRF check cannot refuse in place of sign-in.
+    const anonymous = await fetchCsrf(app, { origin: ORIGIN });
+    const pending = request(app)[method](path);
+    const res = await pending
+      .set('Origin', ORIGIN)
+      .set('Cookie', anonymous.cookieHeader)
+      .set('X-CSRF-Token', anonymous.csrfToken)
+      .send();
+    expect(res.status).toBe(401);
   });
 
   it('crestAuthCsrf: a PUT without the CSRF token is refused and writes nothing', async () => {
