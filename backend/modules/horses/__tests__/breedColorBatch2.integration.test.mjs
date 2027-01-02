@@ -233,9 +233,11 @@ function priorProfile(breed) {
 // (double_creams_part_two) lets a new horse have two; this one still writes the values recorded here.
 // The same ruling for the South German Coldblood. Old contract: at most one leopard copy. New contract: a later migration
 // (double_pearls_and_leopards) lets a new horse have two.
+// And for the Standardbred. Old contract: at most one Cream and one W20 copy. New contract: a later migration
+// (double_w20_in_the_other_breeds) lets a new horse have two of each.
 const movedAgain = {
   'South German Coldblood': ['LP_LeopardComplex'],
-  Standardbred: ['E_Extension'],
+  Standardbred: ['E_Extension', 'Cr_Cream', 'W_DominantWhite'],
   'Tuva horse': ['Cr_Cream'],
   Wielkopolski: ['Cr_Cream'],
 };

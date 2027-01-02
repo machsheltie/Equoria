@@ -172,17 +172,17 @@ const approved = {
   'Shetland pony': {
     allowedAlleles: {
       Cr_Cream: ['n/n', 'n/Cr', 'Cr/Cr'],
-      W_DominantWhite: ['w/w', 'W20/w'],
+      W_DominantWhite: ['w/w', 'W20/w', 'W20/W20'],
       O_FrameOvero: ['n/n', 'O/n'],
       SB1_Sabino1: ['n/n', 'SB1/n'],
-      SW_SplashWhite: ['n/n', 'SW1/n'],
+      SW_SplashWhite: ['n/n', 'SW1/n', 'SW1/SW1'],
     },
     alleleWeights: {
       Cr_Cream: { 'n/n': 0.849, 'n/Cr': 0.146, 'Cr/Cr': 0.005 },
-      W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 },
+      W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
       O_FrameOvero: { ...rare, 'O/n': 0.005 },
       SB1_Sabino1: { ...rare, 'SB1/n': 0.005 },
-      SW_SplashWhite: { ...rare, 'SW1/n': 0.005 },
+      SW_SplashWhite: { ...rare, 'SW1/n': 0.004, 'SW1/SW1': 0.001 },
     },
     booleanModifiersPrevalence: { rabicano: 0.05 },
   },
@@ -199,11 +199,14 @@ const approved = {
   'Pony Of The Americas': {
     allowedAlleles: {
       Z_Silver: ['n/n', 'Z/n'],
-      W_DominantWhite: ['w/w', 'W20/w'],
+      W_DominantWhite: ['w/w', 'W20/w', 'W20/W20'],
       SB1_Sabino1: ['n/n'],
       SW_SplashWhite: ['n/n'],
     },
-    alleleWeights: { Z_Silver: { ...rare, 'Z/n': 0.005 }, W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+    alleleWeights: {
+      Z_Silver: { ...rare, 'Z/n': 0.005 },
+      W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
+    },
     booleanModifiersPrevalence: { rabicano: 0 },
   },
   Racking: {
@@ -214,14 +217,14 @@ const approved = {
   'Tennessee Walking Horse': {
     allowedAlleles: {
       Z_Silver: ['n/n', 'Z/n'],
-      W_DominantWhite: ['w/w', 'W20/w'],
+      W_DominantWhite: ['w/w', 'W20/w', 'W20/W20'],
       O_FrameOvero: ['n/n', 'O/n'],
       SW_SplashWhite: ['n/n'],
       LP_LeopardComplex: ['lp/lp'],
     },
     alleleWeights: {
       Z_Silver: { ...rare, 'Z/n': 0.005 },
-      W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 },
+      W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
       O_FrameOvero: { ...rare, 'O/n': 0.005 },
       SW_SplashWhite: { 'n/n': 1 },
     },
@@ -235,8 +238,27 @@ const seeds = Object.fromEntries(breeds.map(breed => [breed, readBreed(breed)]))
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
 // What this migration left: today's seed without the later batch 8 mushroom.
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// these W20 and splash entries are what the live rows hold. New contract: a later migration (double_w20_in_the_other_breeds) sells
+// two copies, so the live rows hold the values above and this migration still writes these.
+const oneW20 = {
+  allowedAlleles: { W_DominantWhite: ['w/w', 'W20/w'] },
+  alleleWeights: { W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 } },
+};
+const beforeDoubleW20 = {
+  'Shetland pony': {
+    allowedAlleles: { ...oneW20.allowedAlleles, SW_SplashWhite: ['n/n', 'SW1/n'] },
+    alleleWeights: { ...oneW20.alleleWeights, SW_SplashWhite: { ...rare, 'SW1/n': 0.005 } },
+  },
+  'Pony Of The Americas': oneW20,
+  'Tennessee Walking Horse': oneW20,
+};
+
 function replayed(breed) {
   const profile = copyOf(seeds[breed].profile);
+  for (const [section, values] of Object.entries(beforeDoubleW20[breed] ?? {})) {
+    Object.assign(profile[section], copyOf(values));
+  }
   if (breed === 'Shetland pony') {
     profile.allowedAlleles.MFSD12_Mushroom = ['N/N'];
     profile.alleleWeights.MFSD12_Mushroom = { 'N/N': 1 };
