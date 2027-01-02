@@ -4,11 +4,19 @@
 -- freed share to E/E (0.65 -> 0.70, E/e carriers stay 0.30 so two carriers can still breed a Chestnut foal); classic Roan (Rn) 0.03 -> 0.
 -- Round 1 moved no colour 5 points. Round 2 (Q-DESK-682 B, one 5-point step): Bay family one step toward Black. The A_Agouti A_ group (A/A, A/At,
 -- At/At, split 0.64/0.32/0.04 by the Q-DESK-672 seal brown ruling) 0.15 -> 0.10 and a/a 0.55 -> 0.60; A/a 0.24 and At/a 0.06 (the 0.8/0.2 split) stay.
--- Of the whole breed (grey 60% hides the base): Bay 15.36 -> 13.44, Black 22 -> 24, Seal Brown 2.64 -> 2.56. US Percherons are out of scope.
+-- Of the whole breed (grey 60% hides the base): Bay 15.36 -> 13.44, Black 22 -> 24, Seal Brown 2.64 -> 2.56.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Round 3 (Equoria-dklvd.4, owner rulings 2026-12-30): store Percherons come in grey, black and bay (Q-DESK-1318), and in chestnut as a
+-- very rare color that foals can inherit (Q-DESK-1329 A). US evidence counts too, which replaces the older scope of the French book
+-- alone: the US association calls bay the rarest color of the breed, and the French register counts very few bays. So bay takes one more
+-- step toward black (Q-DESK-682 B) and stays on sale: a/a 0.60 -> 0.72, A/a with A+/a 0.24 -> 0.192, At/a 0.06 -> 0.048, the A_ group
+-- 0.10 -> 0.04, every split as before. e/e 0 -> 0.0125, from E/e 0.30 -> 0.2875. Classic Roan stays out. Of the whole breed: Black
+-- 24 -> 28.44, Bay with Wild Bay 13.44 -> 9.1008, Seal Brown 2.56 -> 1.9592, Chestnut 0 -> 0.5, Grey 60 as before.
+-- W20 (chat-1230-no-foal-only-colors): still 1 founder in 200, and a fifth of those have two copies. This replaces any line above
+-- that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Percheron', 'Pleasure Driving', $json${
@@ -44,7 +52,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "W_DominantWhite": [
       "w/w",
-      "W20/w"
+      "W20/w",
+      "W20/W20"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -80,11 +89,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0,
-      "E/e": 0.3,
+      "e/e": 0.0125,
+      "E/e": 0.2875,
       "E/E": 0.7
     },
-    "A_Agouti": {"a/a": 0.6, "A/a": 0.2376, "A/A": 0.0634, "A/At": 0.032, "At/At": 0.004, "At/a": 0.06, "A+/A": 0.0006, "A+/a": 0.0024},
+    "A_Agouti": {"a/a": 0.72, "A/a": 0.1901, "A/A": 0.0253, "A/At": 0.0128, "At/At": 0.0016, "At/a": 0.048, "A+/A": 0.0003, "A+/a": 0.0019},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -110,7 +119,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "W_DominantWhite": {
       "w/w": 0.995,
-      "W20/w": 0.005
+      "W20/w": 0.004,
+      "W20/W20": 0.001
     },
     "TO_Tobiano": {
       "to/to": 1
@@ -168,7 +178,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 551, "status": "derived"},
+    "bayBlackDistribution": {"value": 554, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 336, "status": "derived"},
     "flaxen": {"value": 345, "status": "derived"}

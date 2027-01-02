@@ -82,6 +82,7 @@ export const breedsWithoutBay = Object.freeze([
   'Carrossier noir du Cotentin',
   'Esperia Pony',
   'Mallorquín horse',
+  'Nivernais',
   'Trait du Maine',
 ]);
 const withoutBayMean = 500;

@@ -8,15 +8,16 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Black only (Equoria-dklvd.4, owner ruling 2026-12-30, Q-DESK-1319: "Nivernais are black only, in the store and as foals; the
+-- store stops selling bay"): E/E and a/a are the only pairs, sold or born. Founder Black 99 -> 100, Bay family 0.84 -> 0, Seal Brown
+-- 0.16 -> 0, hidden e carriers 20 -> 0. A foal of owned bay or chestnut parents is black. Horses that exist keep their genes and
+-- coats, so the other shade tables stay. The basis is the ruling and today's stud-book rules, not the 1930 book: its statutes gave
+-- up the old black-only principle, and greys were shown in 1931 (Lizet, chapter 4). This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Nivernais', 'Pleasure Driving', $json${
   "allowedAlleles": {
-    "E_Extension": [
-      "e/e",
-      "E/e",
-      "E/E"
-    ],
-    "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
+    "E_Extension": ["E/E"],
+    "A_Agouti": ["a/a"],
     "Cr_Cream": [
       "n/n"
     ],
@@ -73,12 +74,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {
-      "e/e": 0,
-      "E/e": 0.2,
-      "E/E": 0.8
-    },
-    "A_Agouti": {"a/a": 0.99, "A/a": 0.0059, "A/A": 0.0015, "A/At": 0.0008, "At/At": 0.0001, "At/a": 0.0015, "A+/A": 0.0001, "A+/a": 0.0001},
+    "E_Extension": {"E/E": 1},
+    "A_Agouti": {"a/a": 1},
     "Cr_Cream": {
       "n/n": 1
     },
@@ -158,7 +155,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "appearanceTendencyMeans": {
     "modelVersion": 1,
-    "bayBlackDistribution": {"value": 555, "status": "derived"},
+    "bayBlackDistribution": {"value": 500, "status": "derived"},
     "sooty": {"value": 396, "status": "derived"},
     "pangare": {"value": 325, "status": "derived"},
     "flaxen": {"value": 295, "status": "derived"}
