@@ -13,7 +13,7 @@ const minShows = 100;
  * are planned without their values, and a lone `>` is then taken for a third of the table.
  */
 const after = column =>
-  sql`${column} > (SELECT "lastResultId" FROM "career_totals_mark") AND ${column} <= 2147483647`;
+  sql`${column} > (SELECT "lastResultId" FROM "careerTotalsMark") AND ${column} <= 2147483647`;
 
 export const trialPlayerRecords = way => {
   const fresh =
@@ -28,7 +28,7 @@ export const trialPlayerRecords = way => {
     SELECT "subjectId", SUM("wins")::int AS "wins", SUM("shows")::int AS "shows"
     FROM (
       SELECT "playerId" AS "subjectId", "wins"::bigint AS "wins", "shows"::bigint AS "shows"
-      FROM "player_career_totals"
+      FROM "playerCareerTotals"
       ${fresh}
       UNION ALL
       SELECT h."userId", COUNT(*) FILTER (WHERE r."placement" = 1), COUNT(*)
@@ -70,7 +70,7 @@ export const trialEarnings = way => playerIds => {
   const storedOnOwned = playerIds
     ? sql`UNION ALL
       SELECT p."horseId", p."entrantUserId", p."amount"::float8, p."sinceTracked"::float8
-      FROM "owned" h JOIN "horse_entrant_prizes" p ON p."horseId" = h."id"
+      FROM "owned" h JOIN "horseEntrantPrizes" p ON p."horseId" = h."id"
       WHERE p."entrantUserId" IS DISTINCT FROM h."userId"
         AND p."entrantUserId" NOT IN (${join(playerIds)})`
     : empty;
@@ -83,7 +83,7 @@ export const trialEarnings = way => playerIds => {
       : empty;
   return sql`
     WITH ${owned}${freshTable}"moved" AS MATERIALIZED (
-      ${movedFrom(sql`"horse_entrant_prizes"`)}
+      ${movedFrom(sql`"horseEntrantPrizes"`)}
       ${storedOnOwned}
       ${movedFresh}
     )
@@ -108,7 +108,7 @@ export const trialEarnings = way => playerIds => {
 export const trialHorseRecords = (way, only) => {
   if (way === 'A') {
     return sql`
-      SELECT t."horseId" AS "subjectId", t."wins", t."shows" FROM "horse_career_totals" t
+      SELECT t."horseId" AS "subjectId", t."wins", t."shows" FROM "horseCareerTotals" t
       WHERE t."shows" >= ${minShows}${only(sql`t."horseId"`)}`;
   }
   return sql`
@@ -120,44 +120,44 @@ export const trialHorseRecords = (way, only) => {
       GROUP BY r."horseId")
     SELECT t."horseId" AS "subjectId", t."wins" + COALESCE(f."wins", 0) AS "wins",
            t."shows" + COALESCE(f."shows", 0) AS "shows"
-    FROM "horse_career_totals" t LEFT JOIN "fresh" f ON f."horseId" = t."horseId"
+    FROM "horseCareerTotals" t LEFT JOIN "fresh" f ON f."horseId" = t."horseId"
     WHERE t."shows" >= ${minShows}${only(sql`t."horseId"`)}
     UNION ALL
     SELECT t."horseId", t."wins" + f."wins", t."shows" + f."shows"
-    FROM "fresh" f JOIN "horse_career_totals" t ON t."horseId" = f."horseId"
+    FROM "fresh" f JOIN "horseCareerTotals" t ON t."horseId" = f."horseId"
     WHERE t."shows" < ${minShows} AND t."shows" + f."shows" >= ${minShows}
     UNION ALL
     SELECT f."horseId", f."wins", f."shows" FROM "fresh" f
     WHERE f."shows" >= ${minShows}
-      AND NOT EXISTS (SELECT 1 FROM "horse_career_totals" t WHERE t."horseId" = f."horseId")`;
+      AND NOT EXISTS (SELECT 1 FROM "horseCareerTotals" t WHERE t."horseId" = f."horseId")`;
 };
 
 /** The tables of the trial, made with SQL: the Prisma client is not touched. */
 export const tableStatements = [
-  `CREATE TABLE "player_career_totals" (
+  `CREATE TABLE "playerCareerTotals" (
      "playerId" text PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE,
      "wins" int NOT NULL, "shows" int NOT NULL)`,
-  `CREATE TABLE "horse_entrant_prizes" (
+  `CREATE TABLE "horseEntrantPrizes" (
      "horseId" int NOT NULL REFERENCES "horses"("id") ON DELETE CASCADE,
      "entrantUserId" text NOT NULL REFERENCES "User"("id") ON DELETE CASCADE,
      "amount" numeric(12,2) NOT NULL, "sinceTracked" numeric(12,2) NOT NULL,
      PRIMARY KEY ("horseId", "entrantUserId"))`,
-  'CREATE INDEX "horse_entrant_prizes_entrant" ON "horse_entrant_prizes" ("entrantUserId")',
-  `CREATE TABLE "horse_career_totals" (
+  'CREATE INDEX "horseEntrantPrizesEntrant" ON "horseEntrantPrizes" ("entrantUserId")',
+  `CREATE TABLE "horseCareerTotals" (
      "horseId" int PRIMARY KEY REFERENCES "horses"("id") ON DELETE CASCADE,
      "wins" int NOT NULL, "shows" int NOT NULL)`,
-  'CREATE INDEX "horse_career_totals_shows" ON "horse_career_totals" ("shows")',
-  'CREATE TABLE "career_totals_mark" ("id" int PRIMARY KEY, "lastResultId" int NOT NULL)',
-  'INSERT INTO "career_totals_mark" VALUES (1, 0)',
+  'CREATE INDEX "horseCareerTotalsShows" ON "horseCareerTotals" ("shows")',
+  'CREATE TABLE "careerTotalsMark" ("id" int PRIMARY KEY, "lastResultId" int NOT NULL)',
+  'INSERT INTO "careerTotalsMark" VALUES (1, 0)',
 ];
 
-export const totalTables = ['player_career_totals', 'horse_entrant_prizes', 'horse_career_totals'];
+export const totalTables = ['playerCareerTotals', 'horseEntrantPrizes', 'horseCareerTotals'];
 
 /** Adds the results above `mark` up to `top` to the totals, one statement a table, and moves the mark. */
 export async function addToTotals(tx, mark, top) {
   const range = sql`r."id" > ${mark}::int AND r."id" <= ${top}::int`;
   await tx.$executeRaw`
-    INSERT INTO "player_career_totals" AS t ("playerId", "wins", "shows")
+    INSERT INTO "playerCareerTotals" AS t ("playerId", "wins", "shows")
     SELECT r."entrantUserId", COUNT(*) FILTER (WHERE r."placement" = 1), COUNT(*)
     FROM "competition_results" r
     WHERE ${range} AND r."placement" IS NOT NULL AND r."entrantUserId" IS NOT NULL
@@ -165,7 +165,7 @@ export async function addToTotals(tx, mark, top) {
     ON CONFLICT ("playerId")
     DO UPDATE SET "wins" = t."wins" + EXCLUDED."wins", "shows" = t."shows" + EXCLUDED."shows"`;
   await tx.$executeRaw`
-    INSERT INTO "horse_career_totals" AS t ("horseId", "wins", "shows")
+    INSERT INTO "horseCareerTotals" AS t ("horseId", "wins", "shows")
     SELECT r."horseId", COUNT(*) FILTER (WHERE r."placement" = 1), COUNT(*)
     FROM "competition_results" r
     WHERE ${range} AND r."placement" IS NOT NULL
@@ -173,7 +173,7 @@ export async function addToTotals(tx, mark, top) {
     ON CONFLICT ("horseId")
     DO UPDATE SET "wins" = t."wins" + EXCLUDED."wins", "shows" = t."shows" + EXCLUDED."shows"`;
   await tx.$executeRaw`
-    INSERT INTO "horse_entrant_prizes" AS t ("horseId", "entrantUserId", "amount", "sinceTracked")
+    INSERT INTO "horseEntrantPrizes" AS t ("horseId", "entrantUserId", "amount", "sinceTracked")
     SELECT r."horseId", r."entrantUserId", SUM(r."prizeWon"),
            COALESCE(SUM(r."prizeWon") FILTER (WHERE r."createdAt" >= ${tracked}::timestamp), 0)
     FROM "competition_results" r
@@ -182,7 +182,7 @@ export async function addToTotals(tx, mark, top) {
     ON CONFLICT ("horseId", "entrantUserId")
     DO UPDATE SET "amount" = t."amount" + EXCLUDED."amount",
                   "sinceTracked" = t."sinceTracked" + EXCLUDED."sinceTracked"`;
-  await tx.$executeRaw`UPDATE "career_totals_mark" SET "lastResultId" = ${top}::int WHERE "id" = 1`;
+  await tx.$executeRaw`UPDATE "careerTotalsMark" SET "lastResultId" = ${top}::int WHERE "id" = 1`;
 }
 
 /**
@@ -219,7 +219,7 @@ export async function addAtSettlement(db, results, players, oneByOne) {
         ({ result, values }) => sql`(${result.ownerId}, ${values[0]}::int, ${values[1]}::int)`,
       ),
       values => sql`
-        INSERT INTO "player_career_totals" AS t ("playerId", "wins", "shows") VALUES ${values}
+        INSERT INTO "playerCareerTotals" AS t ("playerId", "wins", "shows") VALUES ${values}
         ON CONFLICT ("playerId")
         DO UPDATE SET "wins" = t."wins" + EXCLUDED."wins", "shows" = t."shows" + EXCLUDED."shows"`,
     );
@@ -230,7 +230,7 @@ export async function addAtSettlement(db, results, players, oneByOne) {
       ({ result, values }) => sql`(${result.horseId}::int, ${values[0]}::int, ${values[1]}::int)`,
     ),
     values => sql`
-      INSERT INTO "horse_career_totals" AS t ("horseId", "wins", "shows") VALUES ${values}
+      INSERT INTO "horseCareerTotals" AS t ("horseId", "wins", "shows") VALUES ${values}
       ON CONFLICT ("horseId")
       DO UPDATE SET "wins" = t."wins" + EXCLUDED."wins", "shows" = t."shows" + EXCLUDED."shows"`,
   );
@@ -243,7 +243,7 @@ export async function addAtSettlement(db, results, players, oneByOne) {
         sql`(${result.horseId}::int, ${result.ownerId}, ${values[0]}::numeric, ${values[0]}::numeric)`,
     ),
     values => sql`
-      INSERT INTO "horse_entrant_prizes" AS t ("horseId", "entrantUserId", "amount", "sinceTracked")
+      INSERT INTO "horseEntrantPrizes" AS t ("horseId", "entrantUserId", "amount", "sinceTracked")
       VALUES ${values}
       ON CONFLICT ("horseId", "entrantUserId")
       DO UPDATE SET "amount" = t."amount" + EXCLUDED."amount",

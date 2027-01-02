@@ -54,8 +54,8 @@ const useIndex = async on => {
   }
   await run(
     on
-      ? 'CREATE INDEX "trial_horses_owner" ON "horses" ("userId", "id", "totalEarnings")'
-      : 'DROP INDEX "trial_horses_owner"',
+      ? 'CREATE INDEX "trialHorsesOwner" ON "horses" ("userId", "id", "totalEarnings")'
+      : 'DROP INDEX "trialHorsesOwner"',
   );
   indexed = on;
 };
@@ -69,7 +69,7 @@ const replica = work =>
     { timeout: 900_000, maxWait: 900_000 },
   );
 const tidy = async () => {
-  for (const table of [...totalTables, 'career_totals_mark']) {
+  for (const table of [...totalTables, 'careerTotalsMark']) {
     await run(`VACUUM ANALYZE "${table}"`);
   }
 };
@@ -452,7 +452,7 @@ const size = await prisma.$queryRawUnsafe(
 );
 say(`sizes ${JSON.stringify(size)}`);
 const [moved] = await prisma.$queryRawUnsafe(`SELECT COUNT(*)::int AS "rows"
-  FROM "horse_entrant_prizes" p JOIN "horses" h ON h."id" = p."horseId"
+  FROM "horseEntrantPrizes" p JOIN "horses" h ON h."id" = p."horseId"
   WHERE p."entrantUserId" IS DISTINCT FROM h."userId"`);
 say(`prize rows of someone other than the owner: ${moved.rows}`);
 say(problems.length === 0 ? 'END no problem' : `END PROBLEMS ${JSON.stringify(problems)}`);

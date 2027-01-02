@@ -22,7 +22,7 @@ export default async function trialWrites(trial) {
   };
   const markAndTop = async tx => {
     const [{ mark }] = await tx.$queryRaw`
-      SELECT "lastResultId" AS "mark" FROM "career_totals_mark" WHERE "id" = 1 FOR UPDATE`;
+      SELECT "lastResultId" AS "mark" FROM "careerTotalsMark" WHERE "id" = 1 FOR UPDATE`;
     const [{ top }] = await tx.$queryRaw`
       SELECT COALESCE(MAX("id"), 0)::int AS "top" FROM "competition_results"`;
     return { mark, top };
@@ -86,19 +86,19 @@ export default async function trialWrites(trial) {
     await setAfter(n);
     const mark = (await maxId()) - n;
     for (const table of totalTables) {
-      await run(`CREATE TABLE "${table}_kept" AS SELECT * FROM "${table}"`);
+      await run(`CREATE TABLE "${table}Kept" AS SELECT * FROM "${table}"`);
     }
     await folds(`fold of ${n}`, () =>
       replica(async tx => {
         await empty(tx);
         for (const table of totalTables) {
-          await tx.$executeRawUnsafe(`INSERT INTO "${table}" SELECT * FROM "${table}_kept"`);
+          await tx.$executeRawUnsafe(`INSERT INTO "${table}" SELECT * FROM "${table}Kept"`);
         }
-        await tx.$executeRawUnsafe(`UPDATE "career_totals_mark" SET "lastResultId" = ${mark}`);
+        await tx.$executeRawUnsafe(`UPDATE "careerTotalsMark" SET "lastResultId" = ${mark}`);
       }),
     );
     for (const table of totalTables) {
-      await run(`DROP TABLE "${table}_kept"`);
+      await run(`DROP TABLE "${table}Kept"`);
     }
   }
   // A fold that meets a settlement which has written a result and not yet committed gives way.
@@ -372,24 +372,24 @@ export default async function trialWrites(trial) {
       // The rows the settlements kept against a count of every result.
       const count = await maxId();
       for (const table of totalTables) {
-        await run(`CREATE TABLE "${table}_written" AS SELECT * FROM "${table}"`);
+        await run(`CREATE TABLE "${table}Written" AS SELECT * FROM "${table}"`);
       }
       await replica(async tx => {
         await empty(tx);
-        await tx.$executeRawUnsafe('UPDATE "career_totals_mark" SET "lastResultId" = 0');
+        await tx.$executeRawUnsafe('UPDATE "careerTotalsMark" SET "lastResultId" = 0');
         await addToTotals(tx, 0, count);
       });
       for (const table of totalTables) {
         const [{ differ }] = await prisma.$queryRawUnsafe(`SELECT COUNT(*)::int AS "differ" FROM (
-          (SELECT * FROM "${table}" EXCEPT SELECT * FROM "${table}_written") UNION ALL
-          (SELECT * FROM "${table}_written" EXCEPT SELECT * FROM "${table}")) d`);
+          (SELECT * FROM "${table}" EXCEPT SELECT * FROM "${table}Written") UNION ALL
+          (SELECT * FROM "${table}Written" EXCEPT SELECT * FROM "${table}")) d`);
         say(
           `SAME | rows way A wrote against a recount, ${table} | A | ${differ === 0} | ${differ} differ`,
         );
         if (differ > 0) {
           problems.push(`rows way A wrote, ${table}: differ`);
         }
-        await run(`DROP TABLE "${table}_written"`);
+        await run(`DROP TABLE "${table}Written"`);
       }
     }
   }
