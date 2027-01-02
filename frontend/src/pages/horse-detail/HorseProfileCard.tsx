@@ -34,6 +34,7 @@ import { HorseStallPicture } from './HorseStallPicture';
 import { useHorseRename } from './useHorseRename';
 import { useHorseVisitData } from './horseVisitContext';
 import type { Horse } from './HorseDetailPageTypes';
+import '@/styles/horsePage.css';
 
 interface HorseProfileCardProps {
   horse: Horse;
@@ -240,7 +241,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
           )}
 
           {/* Quick Stats Summary */}
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+          <div className="horse-page-stats">
             {Object.entries(horse.stats).map(([statName, value]) => (
               <div
                 key={statName}

@@ -200,7 +200,7 @@ const HorseDetailPage: React.FC = () => {
             {/* The stall, in the shape it is shown: 4:3 on a phone */}
             <SkeletonBase className="stall-picture__waiting" rounded="lg" />
             {/* The ten stats */}
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+            <div className="horse-page-stats">
               {[...Array(10)].map((_, i) => (
                 <SkeletonBase key={i} className="h-24 w-full" rounded="md" />
               ))}

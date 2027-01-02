@@ -28,6 +28,8 @@
   justify-content: center;
 }
 
+/* Two groups side by side from 768 px at normal text and four from 1024 px; the
+ * width counts in text size, so large text gives each group more room. */
 .discipline-picker__groups {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -35,13 +37,13 @@
   gap: var(--space-5);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   .discipline-picker__groups {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .discipline-picker__groups {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

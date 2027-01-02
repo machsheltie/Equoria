@@ -288,9 +288,10 @@
   color: var(--text-secondary);
 }
 
-/* On the narrowest phones a long name and its rating word do not fit side by
-   side, so the word goes under the name. */
-@media (max-width: 363px) {
+/* On the narrowest phones, and on a tablet with large text (never at normal
+   text: 480 px is then already 30em), a long name and its rating word do not fit
+   side by side, so the word goes under the name. */
+@media (max-width: 363px), (min-width: 480px) and (max-width: 28em) {
   .horse-page-ledger__row.horse-body-row {
     grid-template-columns: minmax(0, 1fr) minmax(4.75rem, auto);
   }

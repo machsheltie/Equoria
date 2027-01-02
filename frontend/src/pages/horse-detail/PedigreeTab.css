@@ -617,7 +617,9 @@
 
 /* ── Narrow screens: the pages stack ───────────────────────────────────── */
 
-@media (max-width: 1023px) {
+/* Below 1024 px at normal text; counted in text size, so large text stacks them
+   on wider screens too. */
+@media (max-width: 63.99em) {
   .studbook {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
