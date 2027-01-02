@@ -247,7 +247,7 @@ describe('naming the stable on the plate', () => {
     expect(bodies).toHaveLength(1);
   });
 
-  it('takes no more than forty letters', async () => {
+  it('takes no more than forty characters', async () => {
     const user = userEvent.setup();
     const bodies = stubBoundary(null);
     renderPlate();
@@ -335,6 +335,72 @@ describe('what is said while and after a name is saved (Equoria-b2nbt)', () => {
     await user.keyboard('Moonlit Meadow{Enter}');
     await user.click(await rename());
 
+    expect(said()).toBeEmptyDOMElement();
+  });
+
+  /** The server keeps `kept.name`; `late` holds back the next reading, asked before. */
+  function keptName(put: (_name: string) => Response) {
+    const kept = {
+      name: 'Starlight Meadows',
+      reads: 0,
+      late: null as Promise<void> | null,
+    };
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, async () => {
+        kept.reads += 1;
+        const { name, late } = kept;
+        kept.late = null;
+        await late;
+        return HttpResponse.json({
+          status: 'success',
+          data: { user: { ...player, stableName: name } },
+        });
+      }),
+      http.put(`${base}/api/v1/auth/profile`, async ({ request }) => {
+        kept.name = ((await request.json()) as { stableName: string }).stableName;
+        return put(kept.name);
+      })
+    );
+    return kept;
+  }
+
+  it.each([
+    ['is saved', (name: string) => saved(name)],
+    ['is kept but its answer lost', () => HttpResponse.error()],
+  ])('a reading begun before the name %s does not bring the old one back', async (_how, put) => {
+    const user = userEvent.setup();
+    const kept = keptName(put);
+    const client = renderPlate();
+    await user.click(await rename());
+
+    const { until, answer } = held();
+    kept.late = until;
+    const oldReading = client.refetchQueries({ queryKey: ['profile'], exact: true });
+    await waitFor(() => expect(kept.reads).toBe(2));
+
+    await user.keyboard('Iron Gate Farm{Enter}');
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    answer();
+    await act(() => oldReading);
+
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(heading()).toHaveAccessibleName('Iron Gate Farm stable');
+  });
+
+  it('drops Saved once the stable is named otherwise elsewhere', async () => {
+    const user = userEvent.setup();
+    const kept = keptName((name) => saved(name));
+    const client = renderPlate();
+    await user.click(await rename());
+    await user.keyboard('Iron Gate Farm{Enter}');
+    await rename();
+    expect(said()).toHaveTextContent('Saved. Your stable is named Iron Gate Farm.');
+
+    kept.name = 'Moonlit Meadow';
+    await act(() => client.refetchQueries({ queryKey: ['profile'], exact: true }));
+
+    await waitFor(() => expect(heading()).toHaveAccessibleName('Moonlit Meadow stable'));
     expect(said()).toBeEmptyDOMElement();
   });
 
@@ -435,7 +501,10 @@ describe('saving a name when the connection goes silent', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    onlineManager.setOnline(true);
+  });
 
   const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
   const typist = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -496,6 +565,23 @@ describe('saving a name when the connection goes silent', () => {
     expect(await rename()).toHaveFocus();
     expect(heading()).toHaveAccessibleName('Moonlit Meadow stable');
     expect(bodies).toHaveLength(2);
+  });
+
+  it('does not call it "not saved" when pressed with no connection', async () => {
+    const user = typist();
+    const bodies = silentFirstSave(null, true);
+    renderPlate();
+
+    await user.click(await nameIt());
+    // The browser may be wrong, or the signal back: the request went out all the same.
+    onlineManager.setOnline(false);
+    await user.keyboard('Moonlit Meadow{Enter}');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await pass(21);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Your stable name may not have been saved\./
+    );
   });
 
   it('shows the true name at the next reading when the server did keep it', async () => {

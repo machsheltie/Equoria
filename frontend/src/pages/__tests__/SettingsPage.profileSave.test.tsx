@@ -145,6 +145,43 @@ describe('Settings: saving the username when it goes wrong', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('ignores a save that succeeds after another player has taken the page', async () => {
+    const user = userEvent.setup();
+    let answer = () => {};
+    const until = new Promise<void>((resolve) => (answer = resolve));
+    const sent = stubBoundary(async (username) => {
+      await until;
+      return saved(username);
+    });
+    let answered = false;
+    const noteAnswer = ({ request }: { request: Request }) => {
+      if (request.method === 'PUT') answered = true;
+    };
+    server.events.on('response:mocked', noteAnswer);
+    const readAgain = () =>
+      act(() => client.refetchQueries({ queryKey: ['profile'], exact: true }));
+    await renameTo(user, 'StarRider');
+    // A read puts the first player on the page, as the route guard's read does.
+    await readAgain();
+    await user.click(save());
+    await waitFor(() => expect(sent).toHaveLength(1));
+
+    const other = { ...player, id: '8', username: 'OtherRider' };
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ success: true, data: { user: other } })
+      )
+    );
+    await readAgain();
+    expect(assign).toHaveBeenCalled();
+    answer();
+    await waitFor(() => expect(answered).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(shownName()).toBe('OtherRider');
+    server.events.removeListener('response:mocked', noteAnswer);
+  });
+
   it('carries no name over when another player signed in during the save', async () => {
     const user = userEvent.setup();
     const sent = stubBoundary(() =>
