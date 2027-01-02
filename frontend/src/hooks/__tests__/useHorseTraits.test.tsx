@@ -10,12 +10,13 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
 import {
   useHorseTraits,
+  useMarkTraitsSeen,
   mapHorseTraits,
   humanizeTraitKey,
   type RawHorseTraits,
@@ -165,5 +166,49 @@ describe('useHorseTraits hooks', () => {
     const { result } = renderHook(() => useHorseTraits(0), { wrapper });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(result.current.fetchStatus).toBe('idle');
+  });
+
+  it('a read begun before the traits were seen does not bring the glow back', async () => {
+    let seen = false;
+    let reads = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${base}/api/v1/traits/horse/42`, async () => {
+        // What the server held when the read was asked.
+        const isNew = !seen;
+        reads += 1;
+        if (reads === 2) await held;
+        return HttpResponse.json({
+          success: true,
+          data: { traits: { positive: [{ name: 'resilient', isNew }] } },
+        });
+      }),
+      http.post(`${base}/api/v1/traits/horse/42/seen`, () => {
+        seen = true;
+        return HttpResponse.json({ success: true, data: {} });
+      })
+    );
+    const { result } = renderHook(
+      () => ({ read: useHorseTraits(42), markSeen: useMarkTraitsSeen(42) }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.read.data?.positive[0].isNew).toBe(true));
+
+    act(() => {
+      void result.current.read.refetch();
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    await act(() => result.current.markSeen.mutateAsync());
+    release();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    // Let the late answer arrive before looking.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(queryClient.getQueryData(['horse', 42, 'traits'])).toMatchObject({
+      positive: [{ key: 'resilient', isNew: false }],
+    });
   });
 });
