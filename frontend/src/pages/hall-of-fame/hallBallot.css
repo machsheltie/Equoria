@@ -1,0 +1,107 @@
+/**
+ * The Hall of Fame's ballot board (Equoria-r7nhc.4; Q-DESK-1035 A): one slate
+ * board of ruled lines, with no card around a horse.
+ *
+ *   hall-ballot (--many: more than eight nominees)
+ *     __round > __runoff, __end, __status, __list > __line, __notice
+ *     __line > __picture, __horse (__name, __details), the button or __mine
+ */
+
+.hall-ballot {
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  border: 1px solid var(--gold-dim);
+  border-top: 2px solid var(--gold-primary);
+  background: var(--horse-page-slate);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+
+.hall-ballot__round {
+  margin-top: var(--space-5);
+}
+
+.hall-ballot__runoff {
+  margin: 0 0 var(--space-1);
+  color: var(--gold-light);
+  line-height: var(--leading-normal);
+}
+
+.hall-ballot__end {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading-normal);
+}
+
+.hall-ballot__status:empty {
+  margin: 0;
+}
+
+.hall-ballot__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-6);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* With many nominees the page gives the board the full width. */
+@container (min-width: 44rem) {
+  .hall-ballot--many .hall-ballot__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hall-ballot__line {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--horse-page-groove);
+  box-shadow: 0 1px 0 var(--horse-page-ridge);
+}
+
+/* The box has its size before the picture comes. */
+.hall-ballot__picture {
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-circle);
+}
+
+.hall-ballot__picture .hall-portrait img {
+  object-position: center;
+}
+
+.hall-ballot__details {
+  margin: 0;
+}
+
+.hall-ballot__mine {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--gold-light);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The gilt star beside it says nothing of its own. */
+.hall-ballot__mine::before {
+  margin-right: var(--space-1);
+  content: '★' / '';
+}
+
+.hall-ballot__mine:focus-visible {
+  border-radius: var(--horse-page-focus-radius);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.hall-ballot__notice {
+  margin: var(--space-3) 0 0;
+}
