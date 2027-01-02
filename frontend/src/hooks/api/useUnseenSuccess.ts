@@ -82,7 +82,8 @@ export function useUnseenRefusal<Sent>(
     const mine = client
       .getMutationCache()
       .findAll({ mutationKey })
-      .filter(({ state }) => isMine(state.variables as Sent));
+      // A payment just built is not yet told what it pays for.
+      .filter(({ state }) => state.variables !== undefined && isMine(state.variables as Sent));
     const newest = mine[mine.length - 1];
     return newest?.state.status === 'error' ? newest : undefined;
   };
