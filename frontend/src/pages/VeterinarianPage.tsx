@@ -33,6 +33,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { ServiceConfirmation, ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import type { ServiceHorseOption } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
+import { isAnswerLost, noAnswer } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useVetServices, useVetHorses, useBookVetAppointment, vetKeys } from '@/hooks/api/useVet';
 import type { VetAppointmentResult, VetHorse, VetService } from '@/hooks/api/useVet';
@@ -95,10 +96,13 @@ const VeterinarianPage: React.FC = () => {
           });
         },
         onError: (error) => {
+          // No answer from the server: the visit may have been made. One never sent
+          // (`notDone`) did fail.
+          const mayBeDone = isAnswerLost(error) && !error.notDone;
           setOutcome({
             serviceId: service.id,
             failure: actionMessageFor(
-              error,
+              mayBeDone ? noAnswer : error,
               {
                 400: "The vet couldn't take that booking. Check your balance.",
                 404: "That horse couldn't be found. Reload and try again.",
