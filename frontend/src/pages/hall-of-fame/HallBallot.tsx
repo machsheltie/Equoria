@@ -87,7 +87,9 @@ export function HallBallot({ crestFor }: HallBallotProps) {
   let refusal: string | null = null;
   if (vote.isError && !counted) {
     const reason = userMessageFor(vote.error).message;
-    const known = certainRefusals.includes(vote.error.statusCode) || !hall.isError;
+    // After any other failure the read must be fresh and still hold the round.
+    const readBack = !hall.isError && pressedRound !== undefined;
+    const known = certainRefusals.includes(vote.error.statusCode) || readBack;
     refusal = known ? `Your vote was not counted. ${reason}` : reason;
   }
   const notice = refusal && (
