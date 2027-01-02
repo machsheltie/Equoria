@@ -14,8 +14,10 @@ import {
 import {
   leadershipChanged,
   leadershipTargetLeft,
+  leadershipTargetBanned,
   transferPresidency,
 } from '../services/clubLeadership.mjs';
+import { bannedUserIds } from '../../staff/index.mjs';
 import {
   alreadyStanding,
   alreadyVoted,
@@ -164,7 +166,17 @@ export async function getClub(req, res) {
         extra: { include: { user: { select: userSelect } } },
       },
     );
-    return res.json({ success: true, data: { club: { ...club, members }, pageInfo } });
+    // Equoria-qay8x: the President hands the club over from this list, so it leaves out whom the
+    // vote does. Other readers' lists are as they were.
+    let listed = members;
+    if (req.user?.id && req.user.id === club.leaderId) {
+      const banned = await bannedUserIds(
+        prisma,
+        members.map(m => m.userId),
+      );
+      listed = members.filter(m => !banned.has(m.userId));
+    }
+    return res.json({ success: true, data: { club: { ...club, members: listed }, pageInfo } });
   } catch (error) {
     if (sendInvalidCursor(res, error)) {
       return undefined;
@@ -448,6 +460,15 @@ export async function transferLeadership(req, res) {
         success: false,
         message:
           'Club leadership changed while this transfer was in progress. Reload and try again.',
+      });
+    }
+
+    if (outcome === leadershipTargetBanned) {
+      // The reason is not told: the President learns only that this member is not on the list.
+      return res.status(409).json({
+        success: false,
+        message: 'Failed to transfer leadership',
+        code: 'memberNotListed',
       });
     }
 

@@ -45,6 +45,8 @@ export const TransferLeadershipModal: React.FC<{
   const bodyRef = useRef<HTMLDivElement>(null);
   const transferLeadership = useTransferLeadership();
   const [chosen, setChosen] = useState<{ id: string; username: string } | null>(null);
+  // The member the server refused as not on its list: they have not necessarily left the club.
+  const [unlistedId, setUnlistedId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -56,8 +58,8 @@ export const TransferLeadershipModal: React.FC<{
   /** What the list has to say by itself: that who was chosen is gone, or that more members came. */
   const listWords =
     clubData && chosen && !isChosen
-      ? // With pages unread, who is missing here may still be a member.
-        `${chosen.username} ${clubQuery.hasNextPage ? 'is no longer on this list' : 'has left the club'}.`
+      ? // With pages unread, or a refusal that says only "not listed", they may still be a member.
+        `${chosen.username} ${clubQuery.hasNextPage || chosen.id === unlistedId ? 'is no longer on this list' : 'has left the club'}.`
       : clubData && clubData.idsByPage.length > 1
         ? `${otherMembers.length} ${otherMembers.length === 1 ? 'member' : 'members'} shown.`
         : '';
@@ -84,7 +86,8 @@ export const TransferLeadershipModal: React.FC<{
       });
       setSuccessMsg('Leadership transferred successfully.');
     } catch (err: unknown) {
-      const { statusCode } = err as Partial<ApiError>;
+      const { statusCode, code } = err as Partial<ApiError>;
+      if (code === 'memberNotListed') setUnlistedId(chosen.id);
       // The member or the club has changed since the list was read.
       if (statusCode === 404 || statusCode === 409) void clubQuery.refetch();
       const couldNot = "Leadership couldn't be transferred to that member.";

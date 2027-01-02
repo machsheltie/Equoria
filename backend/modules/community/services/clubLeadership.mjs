@@ -19,18 +19,24 @@
  * club queue. Who is president changes only in setClubPresidentTx; the database refuses a
  * second one (ClubMembership_one_president_per_club).
  *
+ * Equoria-qay8x: a club is not handed to a banned player, in the vote's sense of banned
+ * (bannedUserIds). The transfer holds the target's User row FOR KEY SHARE, taken before the Club
+ * lock as clubLock.mjs orders, so a ban still being written is waited for and then seen.
+ *
  * Equoria-oxpp5: leaving also takes the member out of the club's running President votes
  * (clubVoteWithdrawal.mjs), in the same transaction.
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { bannedUserIds } from '../../staff/index.mjs';
 import { lockClubRowTx } from './clubLock.mjs';
 import { withdrawFromRunningVotesTx } from './clubVoteWithdrawal.mjs';
 
 export const leadershipTransferred = 'transferred';
 export const leadershipChanged = 'leadershipChanged';
 export const leadershipTargetLeft = 'targetLeft';
+export const leadershipTargetBanned = 'targetBanned';
 export const membershipLeft = 'left';
 export const membershipMissing = 'notMember';
 export const membershipIsPresident = 'isPresident';
@@ -61,11 +67,13 @@ export async function setClubPresidentTx(tx, clubId, userId) {
 }
 
 /**
- * @returns {Promise<'transferred'|'leadershipChanged'|'targetLeft'>}
+ * @returns {Promise<'transferred'|'leadershipChanged'|'targetLeft'|'targetBanned'>}
  */
 export function transferPresidency({ clubId, userId, newPresidentId }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
+      // A steward writes a ban under FOR UPDATE on this row (staffConductController runAction).
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${newPresidentId} FOR KEY SHARE`;
       if (!(await lockClubRowTx(tx, clubId))) {
         return leadershipChanged;
       }
@@ -82,6 +90,9 @@ export function transferPresidency({ clubId, userId, newPresidentId }) {
       `;
       if (!targetRow) {
         return leadershipTargetLeft;
+      }
+      if ((await bannedUserIds(tx, [newPresidentId])).has(newPresidentId)) {
+        return leadershipTargetBanned;
       }
       await setClubPresidentTx(tx, clubId, newPresidentId);
       return leadershipTransferred;
