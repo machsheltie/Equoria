@@ -71,6 +71,12 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * a new horse has one copy of W20, splash, leopard or Pearl at most; two are for foals. New contract: 0.1 percent of new horses
+ * have two copies of each, and no more horses carry any of them. Snowcap, Fewspot Leopard and the coats of two Pearls are sold and
+ * have shares here. The pearl-forced stream keeps one Pearl, so it moves only by the two leopard copies. Shares worked out
+ * from the weights, as above. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -102,34 +108,34 @@ const multiple = (percent, count, cap) => tolerance(percent, count, cap) / sampl
 
 // Percent of each stream for each coat name the namer rolls (exact enumeration of the founder genotypes, Equoria-j6cg4).
 const silverTargets = [
-  { names: ['Silver Bay'], percent: 26.3991 },
-  { names: ['Silver Black'], percent: 13.1995 },
-  { names: ['Red Chestnut'], percent: 6.0341 },
-  { names: ['Standard Chestnut'], percent: 5.4684 },
-  { names: ['Silver Seal'], percent: 4.731 },
+  { names: ['Silver Bay'], percent: 26.3727 },
+  { names: ['Silver Black'], percent: 13.1863 },
+  { names: ['Red Chestnut'], percent: 6.028 },
+  { names: ['Standard Chestnut'], percent: 5.4629 },
+  { names: ['Silver Seal'], percent: 4.7263 },
   { names: ['Silver Buckskin'], percent: 3.9971 },
-  { names: ['Silver Bay Dun'], percent: 3.154 },
+  { names: ['Silver Bay Dun'], percent: 3.1509 },
   { names: ['Rose Grey'], percent: 2.6667 },
-  { names: ['Red Dun'], percent: 2.0952 },
-  { names: ['Light Chestnut'], percent: 2.0742 },
+  { names: ['Red Dun'], percent: 2.0931 },
+  { names: ['Light Chestnut'], percent: 2.0721 },
   { names: ['Silver Smoky Black'], percent: 1.9986 },
-  { names: ['Silver Bay Roan'], percent: 1.987 },
-  { names: ['Dark Chestnut'], percent: 1.9799 },
-  { names: ['Liver Chestnut'], percent: 1.9799 },
+  { names: ['Silver Bay Roan'], percent: 1.985 },
+  { names: ['Dark Chestnut'], percent: 1.9779 },
+  { names: ['Liver Chestnut'], percent: 1.9779 },
   { names: ['Dapple Grey'], percent: 1.7778 },
-  { names: ['Silver Grulla'], percent: 1.577 },
-  { names: ['Red Roan'], percent: 1.4432 },
-  { names: ['Golden Chestnut'], percent: 1.32 },
-  { names: ['Silver Blue Roan'], percent: 1.1439 },
+  { names: ['Silver Grulla'], percent: 1.5754 },
+  { names: ['Red Roan'], percent: 1.4418 },
+  { names: ['Golden Chestnut'], percent: 1.3186 },
+  { names: ['Silver Blue Roan'], percent: 1.1429 },
   { names: ['Classic Palomino'], percent: 0.9993 },
-  { names: ['Blanket'], percent: 1.61874 },
+  { names: ['Blanket'], percent: 1.56478 },
   { names: ['Varnish Roan'], percent: 0.47058 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
   // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2001 },
-  { names: ['Leopard'], percent: 0.14007 },
-  { names: ['Near Leopard'], percent: 0.050025 },
-  { names: ['Peacock Leopard'], percent: 0.010005 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.1934 },
+  { names: ['Leopard'], percent: 0.1354 },
+  { names: ['Near Leopard'], percent: 0.048357 },
+  { names: ['Peacock Leopard'], percent: 0.009671 },
   { names: ['Light Snowflake Leopard'], percent: 0.07843 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
@@ -142,7 +148,7 @@ const silverTargets = [
   { names: ['Light Dapple Grey'], percent: 0.8889 },
   { names: ['Silver Perlino'], percent: 0.7347 },
   { names: ['Golden Palomino'], percent: 0.7138 },
-  { names: ['Silver Seal Brown Dun'], percent: 0.5257 },
+  { names: ['Silver Seal Brown Dun'], percent: 0.5251 },
   { names: ['Seal Buckskin'], percent: 0.6661 },
   { names: ['Cremello'], percent: 0.4723 },
   { names: ['Silver Dunskin'], percent: 0.4441 },
@@ -155,8 +161,8 @@ const silverTargets = [
   { names: ['Silver Dapple Grulla'], percent: 0.2388 },
   { names: ['Chocolate Palomino'], percent: 0.2284 },
   { names: ['Palomino Roan'], percent: 0.2149 },
-  { names: ['Gold Champagne'], percent: 0.2048 },
-  { names: ['Red Dun Roan'], percent: 0.1577 },
+  { names: ['Gold Champagne'], percent: 0.2046 },
+  { names: ['Red Dun Roan'], percent: 0.1575 },
   { names: ['Silver Classic Champagne'], percent: 0.1434 },
   { names: ['Isabella Palomino'], percent: 0.1428 },
   { names: ['Seal Perlino'], percent: 0.1224 },
@@ -177,29 +183,34 @@ const silverTargets = [
   { names: ['Seal Brown Pearl Cream'], percent: 0.008 },
   { names: ['Perlino Pearl'], percent: 0.0074 },
   { names: ['Silver Sable Cream Champagne'], percent: 0.0072 },
+  { names: ['Snowcap'], percent: 0.05396 },
+  { names: ['Silver Bay Pearl'], percent: 0.03154 },
+  { names: ['Chestnut Pearl'], percent: 0.01886 },
+  { names: ['Silver Black Pearl'], percent: 0.01577 },
+  { names: ['Fewspot Leopard'], percent: 0.00667 },
   {
     names: tail(
-      'Cremello Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Seal Perlino Pearl|Silver Amber Cream Dun Champagne|Silver Classic Cream Dun Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Smoky Cream Pearl',
+      'Chestnut Pearl Dun|Chestnut Pearl Roan|Cremello Pearl|Gold Champagne Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Seal Pearl|Seal Pearl Dun|Seal Perlino Pearl|Silver Amber Cream Dun Champagne|Silver Classic Cream Dun Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Smoky Cream Pearl',
     ),
-    percent: 0.0341,
+    percent: 0.0432,
   },
 ];
 const silverFamilies = [
-  { label: 'Dun (not Roan)', percent: 2.5389 },
-  { label: 'Chestnut', percent: 18.8565 },
-  { label: 'Roan (any base)', percent: 2.2058 },
+  { label: 'Dun (not Roan)', percent: 2.5368 },
+  { label: 'Chestnut', percent: 18.8376 },
+  { label: 'Roan (any base)', percent: 2.2042 },
   { label: 'Grey', percent: 8 },
   { label: 'Cream (not Dun or Roan)', percent: 4.116 },
   { label: 'Appaloosa pattern', percent: 2.76 },
-  { label: 'Silver', percent: 60.4979 },
+  { label: 'Silver', percent: 60.4926 },
   { label: 'Champagne', percent: 0.8924 },
-  { label: 'Pearl', percent: 0.1325 },
+  { label: 'Pearl', percent: 0.1603 },
 ];
 const champagneTargets = [
-  { names: ['Amber Champagne'], percent: 27.8729 },
-  { names: ['Gold Champagne'], percent: 20.4806 },
-  { names: ['Classic Champagne'], percent: 13.0662 },
-  { names: ['Sable Champagne'], percent: 4.6832 },
+  { names: ['Amber Champagne'], percent: 27.845 },
+  { names: ['Gold Champagne'], percent: 20.4601 },
+  { names: ['Classic Champagne'], percent: 13.0531 },
+  { names: ['Sable Champagne'], percent: 4.6785 },
   { names: ['Amber Cream Champagne'], percent: 4.2203 },
   { names: ['Amber Champagne Dun'], percent: 3.1222 },
   { names: ['Gold Cream Champagne'], percent: 3.101 },
@@ -209,19 +220,19 @@ const champagneTargets = [
   { names: ['Dapple Grey'], percent: 1.7778 },
   { names: ['Ivory Champagne'], percent: 1.5838 },
   { names: ['Classic Champagne Dun'], percent: 1.5611 },
-  { names: ['Blanket'], percent: 1.61874 },
+  { names: ['Blanket'], percent: 1.56478 },
   { names: ['Varnish Roan'], percent: 0.47058 },
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2001 },
-  { names: ['Leopard'], percent: 0.14007 },
-  { names: ['Near Leopard'], percent: 0.050025 },
-  { names: ['Peacock Leopard'], percent: 0.010005 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.1934 },
+  { names: ['Leopard'], percent: 0.1354 },
+  { names: ['Near Leopard'], percent: 0.048358 },
+  { names: ['Peacock Leopard'], percent: 0.009672 },
   { names: ['Light Snowflake Leopard'], percent: 0.07843 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
   { names: ['Light Frost Roan Varnish'], percent: 0.07843 },
   { names: ['Moderate Frost Roan Varnish'], percent: 0.07843 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.07843 },
-  { names: ['Classic Champagne Roan'], percent: 0.9835 },
+  { names: ['Classic Champagne Roan'], percent: 0.9825 },
   { names: ['Steel Grey'], percent: 0.8889 },
   { names: ['White Grey'], percent: 0.8889 },
   { names: ['Fleabitten Grey'], percent: 0.8889 },
@@ -233,7 +244,7 @@ const champagneTargets = [
   { names: ['Gold Cream Dun Champagne'], percent: 0.3446 },
   { names: ['Silver Classic Champagne'], percent: 0.2867 },
   { names: ['Classic Cream Dun Champagne'], percent: 0.2364 },
-  { names: ['Wild Amber Champagne'], percent: 0.2265 },
+  { names: ['Wild Amber Champagne'], percent: 0.2263 },
   { names: ['Ivory Dun Champagne'], percent: 0.1874 },
   { names: ['Silver Sable Champagne'], percent: 0.0956 },
   { names: ['Silver Amber Cream Champagne'], percent: 0.0868 },
@@ -250,11 +261,16 @@ const champagneTargets = [
   { names: ['Silver Sable Dun Champagne'], percent: 0.0106 },
   { names: ['Silver Amber Cream Dun Champagne'], percent: 0.0096 },
   { names: ['Sable Cream Pearl Champagne'], percent: 0.0072 },
+  { names: ['Snowcap'], percent: 0.05396 },
+  { names: ['Amber Champagne Pearl'], percent: 0.02787 },
+  { names: ['Gold Champagne Pearl'], percent: 0.02048 },
+  { names: ['Classic Champagne Pearl'], percent: 0.01405 },
+  { names: ['Fewspot Leopard'], percent: 0.00667 },
   {
     names: tail(
-      'Silver Classic Cream Dun Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Dun Champagne|Wild Amber Cream Champagne Pearl',
+      'Sable Champagne Pearl|Silver Classic Cream Dun Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Dun Champagne|Wild Amber Champagne Pearl|Wild Amber Cream Champagne Pearl',
     ),
-    percent: 0.0094,
+    percent: 0.0143,
   },
 ];
 const champagneFamilies = [
@@ -287,12 +303,12 @@ const pearlTargets = [
   { names: ['Red Roan'], percent: 1.4193 },
   { names: ['Golden Chestnut'], percent: 1.32 },
   { names: ['Honey Bay'], percent: 1.2823 },
-  { names: ['Blanket'], percent: 1.61874 },
+  { names: ['Blanket'], percent: 1.56478 },
   { names: ['Varnish Roan'], percent: 0.47058 },
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2001 },
-  { names: ['Leopard'], percent: 0.14007 },
-  { names: ['Near Leopard'], percent: 0.050025 },
-  { names: ['Peacock Leopard'], percent: 0.010005 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.1934 },
+  { names: ['Leopard'], percent: 0.1354 },
+  { names: ['Near Leopard'], percent: 0.048357 },
+  { names: ['Peacock Leopard'], percent: 0.009671 },
   { names: ['Light Snowflake Leopard'], percent: 0.07843 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
@@ -341,11 +357,12 @@ const pearlTargets = [
   { names: ['Ivory Champagne'], percent: 0.0158 },
   { names: ['Classic Champagne Dun'], percent: 0.0156 },
   { names: ['Ivory Dun Champagne'], percent: 0.0132 },
+  { names: ['Snowcap'], percent: 0.05396 },
   {
     names: tail(
-      'Classic Champagne Roan|Sable Champagne Dun|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Dun Champagne|Silver Seal Brown Dun|Wild Amber Champagne|Wild Amber Cream Champagne Pearl|Wild Perlino Pearl',
+      'Classic Champagne Roan|Fewspot Leopard|Sable Champagne Dun|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Dun Champagne|Silver Seal Brown Dun|Wild Amber Champagne|Wild Amber Cream Champagne Pearl|Wild Perlino Pearl',
     ),
-    percent: 0.0532,
+    percent: 0.0598,
   },
 ];
 const pearlFamilies = [
@@ -382,13 +399,13 @@ const colourFamilies = {
     'Blanket|Fewspot Leopard|Heavy Frost Roan Varnish|Heavy Snowflake Leopard|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Moderate Frost Roan Varnish|Moderate Snowflake Leopard|Near Leopard|Peacock Leopard|Snowcap|Varnish Roan',
   ),
   Silver: tail(
-    'Silver Bay|Silver Bay Dun|Silver Bay Roan|Silver Black|Silver Blue Roan|Silver Buckskin|Silver Dapple Grulla|Silver Dunskin|Silver Grulla|Silver Perlino|Silver Seal|Silver Seal Brown Dun|Silver Smoky Black|Silver Smoky Cream',
+    'Silver Bay|Silver Bay Dun|Silver Bay Pearl|Silver Bay Roan|Silver Black|Silver Black Pearl|Silver Blue Roan|Silver Buckskin|Silver Dapple Grulla|Silver Dunskin|Silver Grulla|Silver Perlino|Silver Seal|Silver Seal Brown Dun|Silver Smoky Black|Silver Smoky Cream',
   ),
   Champagne: tail(
-    'Amber Champagne|Amber Champagne Dun|Amber Cream Champagne|Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Champagne|Classic Champagne Dun|Classic Champagne Roan|Classic Cream Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Gold Champagne|Gold Champagne Dun|Gold Cream Champagne|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Sable Champagne|Sable Champagne Dun|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Wild Amber Champagne|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl',
+    'Amber Champagne|Amber Champagne Dun|Amber Champagne Pearl|Amber Cream Champagne|Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Champagne|Classic Champagne Dun|Classic Champagne Pearl|Classic Champagne Roan|Classic Cream Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Gold Champagne|Gold Champagne Dun|Gold Champagne Pearl|Gold Cream Champagne|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Sable Champagne|Sable Champagne Dun|Sable Champagne Pearl|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Wild Amber Champagne|Wild Amber Champagne Pearl|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl',
   ),
   Pearl: tail(
-    'Buckskin Pearl|Cremello Pearl|Palomino Pearl|Perlino Pearl|Seal Brown Pearl Cream|Seal Perlino Pearl|Smoky Black Pearl|Smoky Cream Pearl|Wild Buckskin Pearl|Wild Perlino Pearl',
+    'Bay Pearl|Bay Pearl Dun|Black Pearl|Black Pearl Dun|Black Pearl Roan|Buckskin Pearl|Chestnut Pearl|Chestnut Pearl Dun|Chestnut Pearl Roan|Cremello Pearl|Palomino Pearl|Perlino Pearl|Seal Brown Pearl Cream|Seal Pearl|Seal Pearl Dun|Seal Perlino Pearl|Smoky Black Pearl|Smoky Cream Pearl|Wild Bay Pearl|Wild Buckskin Pearl|Wild Perlino Pearl',
   ),
 };
 

@@ -72,6 +72,12 @@
  * 1,766,638 rolls for that, so the stream has 1,800,000 (was 1,650,000). The seal-forced tail
  * lost its leopard names, which have rows of their own now; the 0.0077% left in it needs more than 916,000 rolls to be
  * told from half its share, so that stream has 1,050,000 (was 800,000). No tolerance changed.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * a new horse has one copy of W20, splash, leopard or Pearl at most; two are for foals. New contract: 0.1 percent of new horses
+ * have two copies of each, and no more horses carry any of them. Two Pearls show without cream, so the eighteen pearl coats are
+ * sold; two leopard copies make Snowcap and Fewspot Leopard. Shares worked out from the weights, as above. The lp-forced
+ * stream keeps one leopard copy, so it does not move. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -103,39 +109,39 @@ const multiple = (percent, count, cap) => tolerance(percent, count, cap) / sampl
 
 // Percent of each stream for each coat name the namer rolls (exact enumeration of the founder genotypes, Equoria-j6cg4).
 const wholeTargets = [
-  { names: ['Standard Bay'], percent: 12.567 },
-  { names: ['Nonfading Black'], percent: 6.4678 },
-  { names: ['Fading Black'], percent: 6.4678 },
-  { names: ['Red Chestnut'], percent: 6.0341 },
-  { names: ['Standard Chestnut'], percent: 5.4684 },
-  { names: ['Mahogany Bay'], percent: 4.1035 },
-  { names: ['Blood Bay'], percent: 3.0776 },
-  { names: ['Bay Dun'], percent: 2.8746 },
+  { names: ['Standard Bay'], percent: 12.5544 },
+  { names: ['Nonfading Black'], percent: 6.4613 },
+  { names: ['Fading Black'], percent: 6.4613 },
+  { names: ['Red Chestnut'], percent: 6.028 },
+  { names: ['Standard Chestnut'], percent: 5.4629 },
+  { names: ['Mahogany Bay'], percent: 4.0994 },
+  { names: ['Blood Bay'], percent: 3.0745 },
+  { names: ['Bay Dun'], percent: 2.8717 },
   { names: ['Rose Grey'], percent: 2.6667 },
-  { names: ['Golden Bay'], percent: 2.3082 },
-  { names: ['Copper Bay'], percent: 2.3082 },
-  { names: ['Red Dun'], percent: 2.0952 },
-  { names: ['Light Chestnut'], percent: 2.0742 },
-  { names: ['Bay Roan'], percent: 1.9867 },
-  { names: ['Dark Chestnut'], percent: 1.9799 },
-  { names: ['Liver Chestnut'], percent: 1.9799 },
+  { names: ['Golden Bay'], percent: 2.3059 },
+  { names: ['Copper Bay'], percent: 2.3059 },
+  { names: ['Red Dun'], percent: 2.0931 },
+  { names: ['Light Chestnut'], percent: 2.0721 },
+  { names: ['Bay Roan'], percent: 1.9848 },
+  { names: ['Dark Chestnut'], percent: 1.9779 },
+  { names: ['Liver Chestnut'], percent: 1.9779 },
   { names: ['Smoky Black'], percent: 1.9586 },
   { names: ['Dapple Grey'], percent: 1.7778 },
   { names: ['Classic Buckskin'], percent: 1.7475 },
-  { names: ['Red Roan'], percent: 1.4432 },
-  { names: ['Grulla'], percent: 1.4373 },
-  { names: ['Golden Chestnut'], percent: 1.32 },
-  { names: ['Honey Bay'], percent: 1.2823 },
-  { names: ['Blue Roan'], percent: 1.1374 },
+  { names: ['Red Roan'], percent: 1.4418 },
+  { names: ['Grulla'], percent: 1.4358 },
+  { names: ['Golden Chestnut'], percent: 1.3186 },
+  { names: ['Honey Bay'], percent: 1.2811 },
+  { names: ['Blue Roan'], percent: 1.1365 },
   { names: ['Golden Buckskin'], percent: 1.0873 },
-  { names: ['Blanket'], percent: 1.61874 },
+  { names: ['Blanket'], percent: 1.56478 },
   { names: ['Varnish Roan'], percent: 0.47058 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
   // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2001 },
-  { names: ['Leopard'], percent: 0.14007 },
-  { names: ['Near Leopard'], percent: 0.050025 },
-  { names: ['Peacock Leopard'], percent: 0.010005 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.1934 },
+  { names: ['Leopard'], percent: 0.1354 },
+  { names: ['Near Leopard'], percent: 0.048358 },
+  { names: ['Peacock Leopard'], percent: 0.009672 },
   { names: ['Light Snowflake Leopard'], percent: 0.07843 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
@@ -147,45 +153,45 @@ const wholeTargets = [
   { names: ['White Grey'], percent: 0.8889 },
   { names: ['Fleabitten Grey'], percent: 0.8889 },
   { names: ['Light Dapple Grey'], percent: 0.8889 },
-  { names: ['Standard Seal Brown'], percent: 0.7186 },
-  { names: ['Dark Seal Brown'], percent: 0.7186 },
-  { names: ['Light Seal Brown'], percent: 0.7186 },
-  { names: ['Black Seal Brown'], percent: 0.7186 },
-  { names: ['Mahogany Seal Brown'], percent: 0.7186 },
-  { names: ['Chocolate Seal Brown'], percent: 0.7186 },
+  { names: ['Standard Seal Brown'], percent: 0.7179 },
+  { names: ['Dark Seal Brown'], percent: 0.7181 },
+  { names: ['Light Seal Brown'], percent: 0.7179 },
+  { names: ['Black Seal Brown'], percent: 0.7179 },
+  { names: ['Mahogany Seal Brown'], percent: 0.7181 },
+  { names: ['Chocolate Seal Brown'], percent: 0.7179 },
   { names: ['Golden Palomino'], percent: 0.7138 },
   { names: ['Buttermilk Buckskin'], percent: 0.6602 },
   { names: ['Perlino'], percent: 0.5974 },
-  { names: ['Silver Bay'], percent: 0.528 },
+  { names: ['Silver Bay'], percent: 0.5275 },
   { names: ['Seal Buckskin'], percent: 0.6661 },
-  { names: ['Seal Dun'], percent: 0.4791 },
+  { names: ['Seal Dun'], percent: 0.4786 },
   { names: ['Cremello'], percent: 0.4723 },
   { names: ['Dunskin'], percent: 0.4352 },
   { names: ['Light Palomino'], percent: 0.4283 },
-  { names: ['Seal Brown Roan'], percent: 0.4163 },
+  { names: ['Seal Brown Roan'], percent: 0.416 },
   { names: ['Copper Buckskin'], percent: 0.3883 },
   { names: ['Dark Palomino'], percent: 0.3426 },
   { names: ['Smoky Cream'], percent: 0.324 },
   { names: ['Dunalino'], percent: 0.3172 },
   { names: ['Buckskin Roan'], percent: 0.2948 },
-  { names: ['Amber Champagne'], percent: 0.2787 },
-  { names: ['Silver Black'], percent: 0.264 },
+  { names: ['Amber Champagne'], percent: 0.2785 },
+  { names: ['Silver Black'], percent: 0.2637 },
   { names: ['Chocolate Palomino'], percent: 0.2284 },
-  { names: ['Wild Bay'], percent: 0.2242 },
+  { names: ['Wild Bay'], percent: 0.224 },
   { names: ['Smoky Grulla'], percent: 0.2176 },
-  { names: ['Bay Dun Roan'], percent: 0.2164 },
+  { names: ['Bay Dun Roan'], percent: 0.2161 },
   { names: ['Palomino Roan'], percent: 0.2149 },
-  { names: ['Gold Champagne'], percent: 0.2048 },
-  { names: ['Red Dun Roan'], percent: 0.1577 },
+  { names: ['Gold Champagne'], percent: 0.2046 },
+  { names: ['Red Dun Roan'], percent: 0.1575 },
   { names: ['Isabella Palomino'], percent: 0.1428 },
-  { names: ['Classic Champagne'], percent: 0.1307 },
+  { names: ['Classic Champagne'], percent: 0.1305 },
   { names: ['Seal Perlino'], percent: 0.1224 },
-  { names: ['Grulla Roan'], percent: 0.1082 },
-  { names: ['Silver Seal'], percent: 0.0946 },
+  { names: ['Grulla Roan'], percent: 0.1081 },
+  { names: ['Silver Seal'], percent: 0.0945 },
   { names: ['Silver Buckskin'], percent: 0.0799 },
   { names: ['Seal Brown Dunskin'], percent: 0.074 },
   { names: ['Perlino Dun'], percent: 0.072 },
-  { names: ['Silver Bay Dun'], percent: 0.0631 },
+  { names: ['Silver Bay Dun'], percent: 0.063 },
   { names: ['Cremello Dun'], percent: 0.0525 },
   { names: ['Buckskin Pearl'], percent: 0.0479 },
   { names: ['Sable Champagne'], percent: 0.0468 },
@@ -208,45 +214,49 @@ const wholeTargets = [
   { names: ['Silver Perlino'], percent: 0.0147 },
   { names: ['Silver Seal Brown Dun'], percent: 0.0105 },
   { names: ['Classic Champagne Roan'], percent: 0.0098 },
+  { names: ['Snowcap'], percent: 0.05396 },
+  { names: ['Bay Pearl'], percent: 0.02759 },
+  { names: ['Chestnut Pearl'], percent: 0.01886 },
+  { names: ['Black Pearl'], percent: 0.01294 },
   {
     names: tail(
-      'Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Cremello Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Dun Champagne|Perlino Pearl|Sable Champagne Dun|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Seal Brown Pearl Cream|Seal Perlino Pearl|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Dapple Grulla|Silver Dunskin|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Silver Smoky Cream|Smoky Cream Pearl|Wild Amber Champagne|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl|Wild Buckskin Pearl|Wild Perlino|Wild Perlino Pearl',
+      'Amber Champagne Pearl|Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Bay Pearl Dun|Black Pearl Dun|Black Pearl Roan|Chestnut Pearl Dun|Chestnut Pearl Roan|Classic Champagne Pearl|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Cremello Pearl|Fewspot Leopard|Gold Champagne Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Dun Champagne|Perlino Pearl|Sable Champagne Dun|Sable Champagne Pearl|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Seal Brown Pearl Cream|Seal Pearl|Seal Pearl Dun|Seal Perlino Pearl|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Bay Pearl|Silver Black Pearl|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Dapple Grulla|Silver Dunskin|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Silver Smoky Cream|Smoky Cream Pearl|Wild Amber Champagne|Wild Amber Champagne Pearl|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl|Wild Bay Pearl|Wild Buckskin Pearl|Wild Perlino|Wild Perlino Pearl',
     ),
-    percent: 0.0939,
+    percent: 0.117,
   },
 ];
 const wholeFamilies = [
-  { label: 'Bay', percent: 25.8711 },
-  { label: 'Dun (not Roan)', percent: 8.0907 },
-  { label: 'Chestnut', percent: 18.8565 },
-  { label: 'Black', percent: 12.9355 },
-  { label: 'Roan (any base)', percent: 6.021 },
+  { label: 'Bay', percent: 25.8452 },
+  { label: 'Dun (not Roan)', percent: 8.0838 },
+  { label: 'Chestnut', percent: 18.8376 },
+  { label: 'Black', percent: 12.9226 },
+  { label: 'Roan (any base)', percent: 6.0158 },
   { label: 'Grey', percent: 8 },
   { label: 'Cream (not Dun or Roan)', percent: 10.9185 },
-  { label: 'Seal Brown', percent: 4.3118 },
+  { label: 'Seal Brown', percent: 4.3075 },
   { label: 'Appaloosa pattern', percent: 2.76 },
-  { label: 'Silver', percent: 1.21 },
+  { label: 'Silver', percent: 1.2099 },
   { label: 'Champagne', percent: 0.8924 },
-  { label: 'Pearl', percent: 0.1325 },
+  { label: 'Pearl', percent: 0.2067 },
 ];
 const sealTargets = [
-  { names: ['Standard Seal Brown'], percent: 11.159 },
-  { names: ['Dark Seal Brown'], percent: 11.159 },
-  { names: ['Light Seal Brown'], percent: 11.159 },
-  { names: ['Black Seal Brown'], percent: 11.159 },
-  { names: ['Mahogany Seal Brown'], percent: 11.159 },
-  { names: ['Chocolate Seal Brown'], percent: 11.159 },
+  { names: ['Standard Seal Brown'], percent: 11.1467 },
+  { names: ['Dark Seal Brown'], percent: 11.1501 },
+  { names: ['Light Seal Brown'], percent: 11.1467 },
+  { names: ['Black Seal Brown'], percent: 11.1467 },
+  { names: ['Mahogany Seal Brown'], percent: 11.1501 },
+  { names: ['Chocolate Seal Brown'], percent: 11.1467 },
   { names: ['Seal Buckskin'], percent: 10.3445 },
-  { names: ['Seal Dun'], percent: 7.4393 },
-  { names: ['Seal Brown Roan'], percent: 6.4646 },
+  { names: ['Seal Dun'], percent: 7.4319 },
+  { names: ['Seal Brown Roan'], percent: 6.459 },
   { names: ['Seal Perlino'], percent: 1.9014 },
-  { names: ['Silver Seal'], percent: 1.4693 },
-  { names: ['Blanket'], percent: 1.7595 },
+  { names: ['Silver Seal'], percent: 1.4678 },
+  { names: ['Blanket'], percent: 1.7009 },
   { names: ['Varnish Roan'], percent: 0.5115 },
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2175 },
-  { names: ['Leopard'], percent: 0.15225 },
-  { names: ['Near Leopard'], percent: 0.054375 },
-  { names: ['Peacock Leopard'], percent: 0.010875 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2103 },
+  { names: ['Leopard'], percent: 0.14718 },
+  { names: ['Near Leopard'], percent: 0.052563 },
+  { names: ['Peacock Leopard'], percent: 0.010513 },
   { names: ['Light Snowflake Leopard'], percent: 0.08525 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.08525 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.08525 },
@@ -254,8 +264,8 @@ const sealTargets = [
   { names: ['Moderate Frost Roan Varnish'], percent: 0.08525 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.08525 },
   { names: ['Seal Brown Dunskin'], percent: 1.1494 },
-  { names: ['Sable Champagne'], percent: 0.7272 },
-  { names: ['Silver Seal Brown Dun'], percent: 0.1633 },
+  { names: ['Sable Champagne'], percent: 0.7265 },
+  { names: ['Silver Seal Brown Dun'], percent: 0.1631 },
   { names: ['Seal Brown Pearl Cream'], percent: 0.1248 },
   { names: ['Sable Cream Champagne'], percent: 0.1101 },
   { names: ['Sable Champagne Dun'], percent: 0.0808 },
@@ -263,22 +273,26 @@ const sealTargets = [
   { names: ['Ivory Champagne'], percent: 0.0171 },
   { names: ['Silver Sable Champagne'], percent: 0.0148 },
   { names: ['Sable Cream Dun Champagne'], percent: 0.0122 },
+  { names: ['Seal Pearl'], percent: 0.07346 },
+  { names: ['Snowcap'], percent: 0.05865 },
+  { names: ['Seal Pearl Dun'], percent: 0.00816 },
+  { names: ['Fewspot Leopard'], percent: 0.00725 },
   {
     names: tail(
-      'Ivory Dun Champagne|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
+      'Ivory Dun Champagne|Sable Champagne Pearl|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
     ),
-    percent: 0.0077,
+    percent: 0.0084,
   },
 ];
 const sealFamilies = [
-  { label: 'Dun (not Roan)', percent: 8.5887 },
-  { label: 'Roan (any base)', percent: 6.4646 },
+  { label: 'Dun (not Roan)', percent: 8.5813 },
+  { label: 'Roan (any base)', percent: 6.459 },
   { label: 'Cream (not Dun or Roan)', percent: 12.2459 },
-  { label: 'Seal Brown', percent: 66.9541 },
+  { label: 'Seal Brown', percent: 66.8872 },
   { label: 'Appaloosa pattern', percent: 3 },
-  { label: 'Silver', percent: 1.6325 },
+  { label: 'Silver', percent: 1.6309 },
   { label: 'Champagne', percent: 0.97 },
-  { label: 'Pearl', percent: 0.144 },
+  { label: 'Pearl', percent: 0.2257 },
 ];
 const lpTargets = [
   { names: ['Blanket'], percent: 53.958 },
@@ -325,13 +339,13 @@ const colourFamilies = {
     'Blanket|Fewspot Leopard|Heavy Frost Roan Varnish|Heavy Snowflake Leopard|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Moderate Frost Roan Varnish|Moderate Snowflake Leopard|Near Leopard|Peacock Leopard|Snowcap|Varnish Roan',
   ),
   Silver: tail(
-    'Silver Bay|Silver Bay Dun|Silver Bay Roan|Silver Black|Silver Blue Roan|Silver Buckskin|Silver Dapple Grulla|Silver Dunskin|Silver Grulla|Silver Perlino|Silver Seal|Silver Seal Brown Dun|Silver Smoky Black|Silver Smoky Cream',
+    'Silver Bay|Silver Bay Dun|Silver Bay Pearl|Silver Bay Roan|Silver Black|Silver Black Pearl|Silver Blue Roan|Silver Buckskin|Silver Dapple Grulla|Silver Dunskin|Silver Grulla|Silver Perlino|Silver Seal|Silver Seal Brown Dun|Silver Smoky Black|Silver Smoky Cream',
   ),
   Champagne: tail(
-    'Amber Champagne|Amber Champagne Dun|Amber Cream Champagne|Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Champagne|Classic Champagne Dun|Classic Champagne Roan|Classic Cream Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Gold Champagne|Gold Champagne Dun|Gold Cream Champagne|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Sable Champagne|Sable Champagne Dun|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Wild Amber Champagne|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl',
+    'Amber Champagne|Amber Champagne Dun|Amber Champagne Pearl|Amber Cream Champagne|Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Champagne|Classic Champagne Dun|Classic Champagne Pearl|Classic Champagne Roan|Classic Cream Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Gold Champagne|Gold Champagne Dun|Gold Champagne Pearl|Gold Cream Champagne|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Champagne|Ivory Dun Champagne|Sable Champagne|Sable Champagne Dun|Sable Champagne Pearl|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Wild Amber Champagne|Wild Amber Champagne Pearl|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl',
   ),
   Pearl: tail(
-    'Buckskin Pearl|Cremello Pearl|Palomino Pearl|Perlino Pearl|Seal Brown Pearl Cream|Seal Perlino Pearl|Smoky Black Pearl|Smoky Cream Pearl|Wild Buckskin Pearl|Wild Perlino Pearl',
+    'Bay Pearl|Bay Pearl Dun|Black Pearl|Black Pearl Dun|Black Pearl Roan|Buckskin Pearl|Chestnut Pearl|Chestnut Pearl Dun|Chestnut Pearl Roan|Cremello Pearl|Palomino Pearl|Perlino Pearl|Seal Brown Pearl Cream|Seal Pearl|Seal Pearl Dun|Seal Perlino Pearl|Smoky Black Pearl|Smoky Cream Pearl|Wild Bay Pearl|Wild Buckskin Pearl|Wild Perlino Pearl',
   ),
 };
 // Percent of the whole-breed stream showing each pattern flag.
@@ -353,22 +367,23 @@ const genotypeTargets = {
   Ch_Champagne: { 'n/n': 99, 'Ch/n': 1 },
   G_Gray: { 'g/g': 92, 'G/g': 8 },
   Rn_Roan: { 'rn/rn': 93, 'Rn/rn': 7 },
-  W_DominantWhite: { 'w/w': 99.5, 'W20/w': 0.5 },
+  W_DominantWhite: { 'w/w': 99.5, 'W20/w': 0.4, 'W20/W20': 0.1 },
   TO_Tobiano: { 'to/to': 96, 'TO/to': 4 },
   O_FrameOvero: { 'n/n': 98, 'O/n': 2 },
   SB1_Sabino1: { 'n/n': 96, 'SB1/n': 4 },
-  SW_SplashWhite: { 'n/n': 98, 'SW1/n': 2 },
-  LP_LeopardComplex: { 'lp/lp': 97, 'LP/lp': 3 },
+  SW_SplashWhite: { 'n/n': 98, 'SW1/n': 1.9, 'SW1/SW1': 0.1 },
+  LP_LeopardComplex: { 'lp/lp': 97, 'LP/lp': 2.9, 'LP/LP': 0.1 },
   PATN1_Pattern1: { 'patn1/patn1': 97, 'PATN1/patn1': 3 },
   EDXW: { 'n/n': 100 },
   MFSD12_Mushroom: { 'N/N': 100 },
-  Prl_Pearl: { 'n/n': 99, 'n/prl': 1 },
+  Prl_Pearl: { 'n/n': 99, 'n/prl': 0.9, 'prl/prl': 0.1 },
   BR1_Brindle1: { 'n/n': 100 },
 };
 // Every seal-brown modifier name the namer produced on the seal-forced stream, each checked by its own name below.
 const sealModifierNames = [
   'Sable Champagne',
   'Sable Champagne Dun',
+  'Sable Champagne Pearl',
   'Sable Cream Champagne',
   'Sable Cream Dun Champagne',
   'Sable Cream Pearl Champagne',
@@ -377,6 +392,8 @@ const sealModifierNames = [
   'Seal Brown Roan',
   'Seal Buckskin',
   'Seal Dun',
+  'Seal Pearl',
+  'Seal Pearl Dun',
   'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Sable Champagne',
@@ -390,6 +407,7 @@ const sealModifierNames = [
 const sealModifierPinned = [
   'Sable Champagne',
   'Sable Champagne Dun',
+  'Sable Champagne Pearl',
   'Sable Cream Champagne',
   'Sable Cream Dun Champagne',
   'Sable Cream Pearl Champagne',
@@ -398,6 +416,8 @@ const sealModifierPinned = [
   'Seal Brown Roan',
   'Seal Buckskin',
   'Seal Dun',
+  'Seal Pearl',
+  'Seal Pearl Dun',
   'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Sable Champagne',
@@ -479,11 +499,11 @@ describe('Mustang coat colors, part 1 (Equoria-u3dwe)', () => {
     }
   });
 
-  it('carries W20 as a one-copy founder roll of 0.005 (w/w 0.995), never two copies, and no white or dominant-white horse', () => {
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+  it('carries W20 on 0.005 of new horses, a fifth of them with two copies, and no white or dominant-white horse', () => {
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(genotypeCounts['W_DominantWhite=W20/w']).toBeGreaterThan(0);
-    expect(genotypeCounts['W_DominantWhite=W20/W20'] ?? 0).toBe(0);
+    expect(genotypeCounts['W_DominantWhite=W20/W20']).toBeGreaterThan(0);
     expect(flagCounts.isWhite).toBe(0);
     for (const stream of Object.keys(counts)) {
       expect([stream, [...counts[stream].keys()].filter(name => /Dominant White/.test(name))]).toEqual([stream, []]);
@@ -527,16 +547,16 @@ describe('Mustang coat colors, part 1 (Equoria-u3dwe)', () => {
     expect(markedLegs['W20/w']).toBeGreaterThan(markedLegs['w/w'] * 1.4);
   });
 
-  it('leaves Champagne and Pearl at their seed weights (0 of 44 in Avila, no counted Mustang source) and the other white loci alone', () => {
+  it('keeps Champagne on 0.01 and Pearl on 0.01 of new horses (0 of 44 in Avila, no counted Mustang source), two Pearls on 0.001, and the other white loci and leopard at their shares', () => {
     expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n']);
     expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.99, 'Ch/n': 0.01 });
-    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n', 'n/prl']);
-    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.01 });
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n', 'n/prl', 'prl/prl']);
+    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.99, 'n/prl': 0.009, 'prl/prl': 0.001 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.96, 'TO/to': 0.04 });
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.98, 'O/n': 0.02 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.96, 'SB1/n': 0.04 });
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.02 });
-    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.03 });
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.019, 'SW1/SW1': 0.001 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.029, 'LP/LP': 0.001 });
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.97, 'PATN1/patn1': 0.03 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
     for (const { flag, percent } of flagTargets) {
@@ -619,7 +639,8 @@ describe('Mustang coat colors, part 1 (Equoria-u3dwe)', () => {
     ];
     expect(rows.filter(([, percent, rolls, cap]) => multiple(percent, rolls, cap) < 4)).toEqual([]);
     expect(rows.filter(([, percent, rolls, cap]) => tolerance(percent, rolls, cap) >= percent / 2)).toEqual([]);
-    // Halving or doubling the W20 weight (0.5 points of founders) is far outside the W20/w genotype tolerance.
-    expect(tolerance(0.5, streamSpecs.whole.rolls, familyCap)).toBeLessThan(0.25);
+    // Halving or doubling either W20 weight (0.4 and 0.1 points of founders) is far outside its genotype tolerance.
+    expect(tolerance(0.4, streamSpecs.whole.rolls, familyCap)).toBeLessThan(0.2);
+    expect(tolerance(0.1, streamSpecs.whole.rolls, familyCap)).toBeLessThan(0.05);
   });
 });
