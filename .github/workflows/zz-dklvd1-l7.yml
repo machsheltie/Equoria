@@ -1,0 +1,64 @@
+name: 'dklvd1-l7 named list (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/dklvd1-l7-*']
+permissions:
+  contents: read
+env:
+  SHA: afbd0190d629b64d1e9d646685f04c146c962454
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  PORT: '3000'
+  NO_COLOR: '1'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  doctrineTypesLint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { ref: afbd0190d629b64d1e9d646685f04c146c962454, fetch-depth: 0, filter: 'blob:none', persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: '22.x', cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: test "$(git rev-parse HEAD)" = "$SHA"
+      - run: npm ci --no-audit --no-fund && (cd backend && npm ci --no-audit --no-fund) && (cd frontend && npm ci --no-audit --no-fund)
+      - name: doctrine
+        run: bash scripts/doctrine-checks/run-all.sh
+        env: { AVATAR_LEDGER_BASE: 39fc98a4c144545b1e8bc4dda1a28e20a9a4cc01 }
+      - name: types
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+  files:
+    name: 'files ${{ matrix.part }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_ENV: 'test'
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    services:
+      postgres:
+        image: postgres:15
+        env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: equoria_test }
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@v6
+        with: { ref: afbd0190d629b64d1e9d646685f04c146c962454, fetch-depth: 0, filter: 'blob:none', persist-credentials: false }
+      - uses: actions/checkout@v6
+        with: { path: probeTools, sparse-checkout: scripts/dklvdProbe, persist-credentials: false }
+      - run: test "$(git rev-parse HEAD)" = "$SHA" && mv probeTools/scripts/dklvdProbe /tmp/dklvdProbe && rm -rf probeTools && git status --short
+      - uses: actions/setup-node@v6
+        with: { node-version: '22.x', cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci --no-audit --no-fund && (cd backend && npm ci) && (cd packages/database && npm ci)
+      - working-directory: packages/database
+        run: npx prisma generate --schema=prisma && npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: npm run seed && npm run seed:breeds
+      - run: node /tmp/dklvdProbe/run.mjs /tmp/dklvdProbe/list.txt ${{ matrix.part }} 4
