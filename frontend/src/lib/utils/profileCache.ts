@@ -69,6 +69,21 @@ export async function markProfileUnsure(queryClient: QueryClient): Promise<void>
   });
 }
 
+const savesSent = new WeakMap<QueryClient, number>();
+
+/**
+ * Counts a save of the profile as it is sent (Equoria-b2nbt). Call the result once its answer
+ * is in the cache: if another save was sent after this one, the answer may be the older of the
+ * two and have come last, so the profile is read again.
+ */
+export function countProfileSave(queryClient: QueryClient): () => void {
+  const mine = (savesSent.get(queryClient) ?? 0) + 1;
+  savesSent.set(queryClient, mine);
+  return () => {
+    if (savesSent.get(queryClient) !== mine) void queryClient.invalidateQueries(profile);
+  };
+}
+
 /**
  * Put what the server answered to a change into the cached profile, for good. Resolves
  * once the page knows it, so the next page's guards see it; false, with nothing written,

@@ -27,8 +27,9 @@
  * the username; saving it never renames the account. A failed save is shown
  * at the form.
  *
- * Equoria-b2nbt: only the boxes she has changed are held here. The others show
- * what the server last said, and a failed re-read leaves the form standing.
+ * Equoria-b2nbt: only the boxes she has changed are held here, and only they are
+ * saved. The others show what was last read, which the server may have passed.
+ * A failed re-read leaves the form standing.
  */
 
 import React, { useState } from 'react';
@@ -122,10 +123,8 @@ const ProfilePage: React.FC = () => {
   };
   // Only what she changed, and whose it is: another player's page never shows it.
   const [typed, setTyped] = useState<TypedText>({ fields: {} });
-  const formData: ProfileFormData = {
-    ...stored,
-    ...(typed.playerId === playerId ? typed.fields : {}),
-  };
+  const changed = typed.playerId === playerId ? typed.fields : {};
+  const formData: ProfileFormData = { ...stored, ...changed };
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const setField = (name: keyof ProfileFormData, value: string) => {
@@ -168,11 +167,21 @@ const ProfilePage: React.FC = () => {
       setValidationErrors(errors);
       return;
     }
-    // An empty stable name leaves an unnamed stable unnamed; it is never sent
-    // as the username (Equoria-kgush).
-    const { stableName, ...identity } = result.data;
+    // Only the boxes she changed: sent along, an untouched one could put older text over
+    // what she has saved elsewhere. An empty stable name leaves the name as it is; it is
+    // never sent as the username (Equoria-kgush).
+    const updates: Partial<ProfileFormData> = Object.fromEntries(
+      Object.entries(result.data).filter(
+        ([name, value]) => name in changed && (name !== 'stableName' || value)
+      )
+    );
+    if (Object.keys(updates).length === 0) {
+      resetSave();
+      setTyped({ fields: {} });
+      return;
+    }
     const sent = formData;
-    updateProfile(stableName ? { ...identity, stableName } : identity, {
+    updateProfile(updates, {
       // Saved boxes show the server's own form of the text. One changed since stays.
       onSuccess: () =>
         setTyped((prev) => ({

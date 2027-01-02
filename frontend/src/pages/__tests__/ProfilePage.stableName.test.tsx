@@ -80,8 +80,9 @@ describe('ProfilePage — the stable name (Equoria-kgush)', () => {
 
     expect(await screen.findByText('Moonlit Meadow', { selector: 'p' })).toBeInTheDocument();
     expect(bodies).toHaveLength(1);
-    expect(bodies[0].stableName).toBe('Moonlit Meadow');
-    expect(bodies[0].username).toBe('ProfileTester');
+    // Only the box she changed (Equoria-b2nbt). The username is not sent along: an
+    // untouched box can be older than what the server holds.
+    expect(bodies[0]).toEqual({ stableName: 'Moonlit Meadow' });
   });
 
   it('shows the failure at the form when the save is refused, and keeps what she typed', async () => {

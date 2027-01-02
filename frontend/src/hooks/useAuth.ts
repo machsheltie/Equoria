@@ -25,6 +25,7 @@ import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@
 import type { SignOutResult } from '@/lib/signOut';
 import {
   commitProfile,
+  countProfileSave,
   dropProfileReads,
   keepProgress,
   markProfileUnsure,
@@ -326,14 +327,15 @@ export function useLogout() {
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
 
-  return useMutation<{ user: User }, ApiError, Partial<User>>({
+  return useMutation<{ user: User }, ApiError, Partial<User>, () => void>({
     // Offline it fails at once, and is not sent later by itself (Equoria-erliz).
     networkMode: 'always',
     mutationFn: (updates) => saveInTime((signal) => authApi.updateProfile(updates, signal)),
+    onMutate: () => countProfileSave(queryClient),
     onError: async (error) => {
       if (isAnswerLost(error)) await markProfileUnsure(queryClient);
     },
-    onSuccess: async (data) => {
+    onSuccess: async (data, _updates, readAgainIfNotLast) => {
       // The PUT response only carries id/username/email/bio/notifications/display
       // (backend profileController.mjs updateProfile), not money/role/level/
       // onboarding/preferences. Replacing the cache wholesale with that partial
@@ -349,6 +351,7 @@ export function useUpdateProfile() {
         data.user,
         () => queryClient.getQueryData<{ user?: User }>(['profile'])?.user?.id === data.user.id
       );
+      readAgainIfNotLast();
       // Her public page shows the stable name too.
       queryClient.invalidateQueries({ queryKey: ['users', 'publicProfile'] });
       // q173: the saved values on the page are the feedback; no pop-up. Each
