@@ -282,22 +282,26 @@ describe('beside settlements still under way', () => {
     const subjects = subjectsOf(late, early);
     const [lateRow, mark] = [await newResult(late), await lastResultCounted()];
     let lateId;
+    let outcome;
+    let meanwhile;
     const settling = await openRowLockBarrier(first, async tx => {
       lateId = (await write(lateRow, tx)).id;
     });
     try {
       const { id: earlyId } = await settled(early);
       expect(lateId).toBeLessThan(earlyId);
-      await expect(foldCareerTotals(once)).rejects.toThrow(givesWay);
-      expect(await lastResultCounted()).toBe(mark);
-      expect(await stored(subjects)).toEqual({ players: [], horses: [], prizes: [] });
+      outcome = await outcomeOf(foldCareerTotals(once));
+      meanwhile = { mark: await lastResultCounted(), ...(await stored(subjects)) };
       // Meanwhile a board reads the one result there is.
       expect(await storedAndNewer(subjects)).toEqual(await countedInFull(subjects));
     } finally {
       await settling.release();
     }
+    // First of all: the late result is in the totals. A fold that moved the mark past it loses it here.
     const { players } = await expectCountedOnce(subjects);
     expect(players).toHaveLength(2);
+    expect(outcome.error?.message).toMatch(givesWay);
+    expect(meanwhile).toEqual({ mark, players: [], horses: [], prizes: [] });
     await foldCareerTotals();
     expect((await stored(subjects)).players).toEqual(players);
   }, 60_000);
