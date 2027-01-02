@@ -130,7 +130,7 @@ function refreshHorseTack(queryClient: QueryClient, { itemId, horseIds }: TackMo
     } else if (horseIds.includes(queryKey[1] as number)) {
       query.reset();
       // A failure stays on the query, and opening the horse reads it once more.
-      void query.fetch().catch(() => undefined);
+      void queryClient.prefetchQuery({ ...query.options, queryKey });
     } else if (mayShow(query.state.data as HorseSummary | undefined, itemId)) {
       queryClient.removeQueries(exact);
     } else {
