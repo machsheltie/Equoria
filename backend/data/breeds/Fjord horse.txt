@@ -7,11 +7,12 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
--- Always dun, foals too (Equoria-dklvd.2, owner ruling 2026-12-30, chat-1230-no-foal-only-colors): the Norwegian breeding plan
--- (4.7) approves five dun colors and no other, and all 121 tested Fjord horses had two Dun genes. So no pair without D is ever
--- born: those pairs are in disallowedCombinations.
+-- Always dun, foals too (Equoria-dklvd.2). No owner ruling names this rule; it is inferred from Q-DESK-760 (2026-12-14: only
+-- colors of the pure breed count) and the breed evidence: the Norwegian breeding plan (4.7) approves five dun colors and no
+-- other, and all 121 tested Fjord horses had two Dun genes. So no pair without D is ever born: those pairs are in
+-- disallowedCombinations.
 -- Two Creams are sold, rarely, by owner ruling Q-DESK-1308 B, though the plan does not approve them: every color a foal can
--- have is sold too.
+-- have is sold too (2026-12-30, chat-1230-no-foal-only-colors).
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Fjord horse', 'Combined Driving', $json${
   "allowedAlleles": {

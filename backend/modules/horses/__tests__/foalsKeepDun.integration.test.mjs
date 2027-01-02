@@ -1,12 +1,12 @@
 /**
- * Fjord horse, Konik and Sorraia foals born in the real game are dun (Equoria-dklvd.2, Equoria-dklvd.4; owner rulings
- * 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1320). Real database, the real foaling service and the real creation
- * service, no mocks.
+ * Fjord horse and Konik foals born in the real game are dun (Equoria-dklvd.2, Equoria-dklvd.4). Konik: owner ruling
+ * Q-DESK-1320 (2026-12-30). Fjord horse: inferred from Q-DESK-760 and the breed evidence in its breed file. Real database,
+ * the real foaling service and the real creation service, no mocks.
  *
- * 108 foalings: every pair of Dun genotypes in each breed, the base genotypes turned from couple to couple.
+ * 72 foalings: every pair of Dun genotypes in each breed, the base genotypes turned from couple to couple.
  * foalsKeepDun.test.mjs breeds each couple many times. Owned horses keep their genes and looks, and two parents without Dun
  * still have foals: the parents are read again after the births. Two Creams pass from Fjord parents to their foals in all
- * four colors (Q-DESK-1308), and two Red Dun Sorraias have Red Dun foals (Q-DESK-1327).
+ * four colors (Q-DESK-1308).
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -53,7 +53,7 @@ const dun = {
   without: 'nd2/nd2',
   colors: /Dun$|^Grulla$/,
 };
-const rules = ['Fjord horse', 'Konik', 'Sorraia'].map(name => [name, dun]);
+const rules = ['Fjord horse', 'Konik'].map(name => [name, dun]);
 
 const tag = randomBytes(6).toString('hex');
 const cleanup = createCleanupTracker();
@@ -172,7 +172,6 @@ describe('foals in the colors these breeds sell now (Equoria-dklvd.2)', () => {
     ['Fjord horse', 'Seal Perlino', 'E/E', 'At/At', 'Cr/Cr'],
     ['Fjord horse', 'Smoky Cream Dun', 'E/E', 'a/a', 'Cr/Cr'],
     ['Fjord horse', 'Cremello Dun', 'e/e', 'A/A', 'Cr/Cr'],
-    ['Sorraia', 'Red Dun', 'e/e', 'A/A', 'n/n'],
     ['Konik', 'Seal Dun', 'E/E', 'At/At', 'n/n'],
   ])(
     'two owned %s horses in %s have a foal of their color, with Dun',

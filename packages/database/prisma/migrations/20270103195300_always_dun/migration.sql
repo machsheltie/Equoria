@@ -1,6 +1,9 @@
--- Equoria-dklvd.2 and Equoria-dklvd.4 (owner rulings 2026-12-30, chat-1230-no-foal-only-colors, Q-DESK-1308, Q-DESK-1320 and
--- Q-DESK-1327): every Fjord horse, Konik and Sorraia foal is dun, whatever its parents carry. New Fjord horses can have two Creams
--- and new Sorraias can be Red Dun, both rarely; the Konik is mouse dun more often.
+-- Equoria-dklvd.2 and Equoria-dklvd.4: every Fjord horse and Konik foal is dun, whatever its parents carry.
+-- Konik: owner ruling Q-DESK-1320 (2026-12-30). New Koniks are mostly mouse dun, with rare bay dun and red dun and very rare seal
+-- dun, all passed on to foals.
+-- Fjord horse: no owner ruling names the dun rule. It is inferred from Q-DESK-760 (2026-12-14: only colors of the pure breed
+-- count) and the breed evidence: the breeding plan approves dun colors only, and all 121 tested horses had two Dun genes. New
+-- Fjord horses can have two Creams, rarely: owner ruling Q-DESK-1308 B (2026-12-30).
 -- Data only; no schema change. Horses keep their genes and coats: no horse row is touched.
 -- The values equal the seed files in backend/data/breeds. Each gene named here gets its whole new value; every other key of a
 -- profile stays, the forbidden pairs of other genes too. A row that already holds the values is skipped, so a second run writes
@@ -22,11 +25,6 @@ DECLARE
       "alleleWeights": {
         "A_Agouti": {"a/a": 0.9, "A/a": 0.0079, "A/A": 0.057, "A/At": 0.0288, "At/At": 0.0036, "At/a": 0.002, "A+/A": 0.0006, "A+/a": 0.0001}
       },
-      "disallowedCombinations": {"D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"]}
-    }'::jsonb,
-    'Sorraia', '{
-      "allowedAlleles": {"E_Extension": ["e/e", "E/e", "E/E"]},
-      "alleleWeights": {"E_Extension": {"e/e": 0.005, "E/e": 0.345, "E/E": 0.65}},
       "disallowedCombinations": {"D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"]}
     }'::jsonb
   );

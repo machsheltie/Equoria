@@ -2,9 +2,6 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
--- Always dun, foals too (Equoria-dklvd.2, owner ruling 2026-12-30, chat-1230-no-foal-only-colors): the Portuguese standard and the
--- records of 40 historic stallions know only dun. No pair without D is ever born: those pairs are in disallowedCombinations.
--- Red Dun is sold, very rarely (Q-DESK-1327), because foals of two carriers have it.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Sorraia', 'Dressage', $json${
   "allowedAlleles": {
@@ -68,11 +65,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ]
   },
-  "disallowedCombinations": {"D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"]},
+  "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0.005,
-      "E/e": 0.345,
+      "e/e": 0,
+      "E/e": 0.35,
       "E/E": 0.65
     },
     "A_Agouti": {"a/a": 0.55, "A/a": 0.3168, "A/A": 0.0317, "A/At": 0.016, "At/At": 0.002, "At/a": 0.08, "A+/A": 0.0003, "A+/a": 0.0032},

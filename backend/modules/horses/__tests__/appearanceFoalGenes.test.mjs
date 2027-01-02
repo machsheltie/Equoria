@@ -103,8 +103,9 @@ describe('the breed rules', () => {
     // holds the pair's first gene beside the plain gene. No breed forbade two plain genes then; this one now
     // forbids no Champagne (n/n), and n/n x n/n parents can give nothing else. Carriers of such a pair hold one
     // plain gene and one copy of the breed's own gene.
-    // Equoria-dklvd.2 (owner rulings 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1320: Fjord horse, Konik
-    // and Sorraia foals are dun too; it authorises changing this test). Old contract: both carriers hold the pair's first gene
+    // Equoria-dklvd.2 and Equoria-dklvd.4 (owner ruling Q-DESK-1320, 2026-12-30: the four dun colors of the Konik are
+    // passed on to foals; it authorises changing this test. The same rule for the Fjord horse is inferred from
+    // Q-DESK-760 and the breed evidence). Old contract: both carriers hold the pair's first gene
     // beside the plain gene. With every pair of nd1 and nd2 forbidden, such a carrier (nd1/nd2) is itself forbidden and
     // has no foals. New contract: the sire holds the pair's first gene and the dam its second, each beside the first
     // gene that makes no forbidden pair with it: the plain gene, then the breed's own genes in the order of its file.

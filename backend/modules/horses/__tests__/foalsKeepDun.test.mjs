@@ -1,7 +1,8 @@
 /**
- * Every purebred Fjord horse, Konik and Sorraia foal is dun (Equoria-dklvd.2, Equoria-dklvd.4).
+ * Every purebred Fjord horse and Konik foal is dun (Equoria-dklvd.2, Equoria-dklvd.4).
  *
- * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1320): no breed has colors that only its foals can have.
+ * Konik: owner ruling Q-DESK-1320 (2026-12-30), four dun colors, all passed on to foals. Fjord horse: inferred from
+ * Q-DESK-760 (only colors of the pure breed count) and the breed evidence in its breed file; no ruling names it.
  * New horses of these breeds always have Dun, but some have it once, so two of them could have a foal without it, and older
  * owned horses without it could too.
  *
@@ -22,7 +23,6 @@ import { plainNamesFor } from './plainCoatNames.mjs';
 const rules = [
   ['Fjord horse', 'D/D'],
   ['Konik', 'D/D'],
-  ['Sorraia', 'D/nd1'],
 ].map(([breedName, first]) => [
   breedName,
   { locus: 'D_Dun', needed: 'D', others: ['nd1', 'nd2'], first, colors: /Dun$|^Grulla$/ },

@@ -491,7 +491,7 @@ const landings = [
   ['20270103195000_double_w20_in_the_other_breeds', 19, doubleW20InTheOthers],
   ['20270103195100_spanish_mustang_champagne', 1, spanishMustangChampagne, champagneShades],
   ['20270103195200_rare_chestnut_and_black', 8, rareChestnutAndBlack, {}, rareChestnutAndBlackMeans],
-  ['20270103195300_always_dun', 3, alwaysDunBreeds],
+  ['20270103195300_always_dun', 2, alwaysDunBreeds],
 ];
 
 /** Where a profile holds each typed value of a gene. A value that is null is not in the profile. */
@@ -720,7 +720,29 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = 
     });
   }
 
-  // It takes three breeds. A landing of one breed has that breed broken in each way above.
+  if (breedCount === 2) {
+    it('names both broken breeds at once, and only the broken one when the other is healthy', async () => {
+      const [first, last] = [...breedNames].sort();
+      const bothBroken = await answerTo([
+        [last, {}],
+        [first, null],
+      ]);
+      expect(bothBroken).toContain(`cannot take the change: ${first}, ${last}`);
+      for (const [broken, healthy] of [
+        [first, last],
+        [last, first],
+      ]) {
+        const answer = await answerTo([
+          [healthy, before(healthy)],
+          [broken, {}],
+        ]);
+        expect(answer).toContain(`cannot take the change: ${broken}`);
+        expect(answer).not.toContain(healthy);
+      }
+    });
+  }
+
+  // It takes three breeds; two have the test above. A landing of one breed has that breed broken in each way further up.
   if (breedCount >= 3) {
     it('names every broken breed at once, and no healthy one', async () => {
       const [first, healthy, last] = [...breedNames].sort();

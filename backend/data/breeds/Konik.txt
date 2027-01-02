@@ -6,10 +6,10 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
--- Always dun, foals too (Equoria-dklvd.4, owner rulings 2026-12-30, Q-DESK-1320 and chat-1230-no-foal-only-colors): mostly mouse
--- dun, with rare bay dun and red dun and very rare seal dun, all passed on to foals. No pair without D is ever born: those
--- pairs are in disallowedCombinations. The uneven Agouti pairs are on purpose: seal dun is very rare, and the copies of At keep
--- the split of Q-DESK-672.
+-- Always dun, foals too (Equoria-dklvd.4, owner ruling 2026-12-30, Q-DESK-1320): in the store mostly mouse dun, with rare bay
+-- dun and red dun and very rare seal dun, all passed on to foals. No pair without D is ever born: those pairs are in
+-- disallowedCombinations. The uneven Agouti pairs are on purpose: seal dun is very rare, and the copies of At keep the split of
+-- Q-DESK-672.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Konik', 'Pleasure Driving', $json${
   "allowedAlleles": {
