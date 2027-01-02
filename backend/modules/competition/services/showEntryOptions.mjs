@@ -37,7 +37,6 @@ import {
   entryRuleHorseSelect,
   evaluateEntryRules,
   loadActiveAssignments,
-  loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import { materialOfThemeShow } from '../../crafting/index.mjs';
 import {
@@ -47,7 +46,7 @@ import {
   paradeItemPlaces,
 } from '../../economy/index.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
-import { readEntryBarn } from '../../horses/index.mjs';
+import { loadPrestigeRanks, readEntryBarn } from '../../horses/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';

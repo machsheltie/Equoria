@@ -280,31 +280,6 @@ export async function countActiveEntries(db, horseIds) {
   );
 }
 
-/**
- * The Prestige ranks of these horses, read once for any number of shows. Works with the
- * prisma client or a tx client.
- *
- * @param {object} db
- * @param {number[]} horseIds
- * @returns {Promise<(horseId: number, scopeKey: string|null) => string[]>} the ranks one horse
- *   holds in one kind of competition (constants/prestigeRanks prestigeScopeOf)
- */
-export async function loadPrestigeRanks(db, horseIds) {
-  const rows =
-    horseIds.length > 0
-      ? await db.horsePrestigeRank.findMany({
-          where: { horseId: { in: horseIds } },
-          select: { horseId: true, scopeKey: true, rank: true },
-        })
-      : [];
-  const held = new Map();
-  for (const { horseId, scopeKey, rank } of rows) {
-    const key = `${horseId}:${scopeKey}`;
-    held.set(key, [...(held.get(key) ?? []), rank]);
-  }
-  return (horseId, scopeKey) => held.get(`${horseId}:${scopeKey}`) ?? [];
-}
-
 function hasGaiting(gaitScores) {
   return (
     gaitScores !== null &&
@@ -459,7 +434,7 @@ export function levelRefusal(show, horseLevel) {
  *
  * @param {string|null} rankNeeded - null for a show that asks for none
  * @param {string[]} ranksHeld - the horse's ranks in the show's own kind of competition
- *   (loadPrestigeRanks); needed only when the show asks for a rank
+ *   (horses loadPrestigeRanks); needed only when the show asks for a rank
  */
 export function prestigeRankRefusal(rankNeeded, ranksHeld) {
   if (rankNeeded === null) {
@@ -534,7 +509,7 @@ export function gaitingRefusal(discipline, gaitScores, breed) {
  *   (competition rankRuleOf). Left out only when the show was read without its event
  *   class; a show that carries the class must be judged on it, so that throws.
  * @param {string[]} [input.ranksHeld] - the horse's ranks in the show's own kind of
- *   competition (loadPrestigeRanks)
+ *   competition (horses loadPrestigeRanks)
  * @param {number} [input.breedNeeded] - the breed a Registry Championship is for (rankRuleOf);
  *   such a show judged without it throws
  * @param {number|null} [input.breedHeld] - the breed whose registry the horse is in

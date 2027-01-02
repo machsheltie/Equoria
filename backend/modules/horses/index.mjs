@@ -142,7 +142,8 @@ export {
 export { latePrestigeResults, quarterPrestigeResults } from './services/quarterPrestigeResults.mjs';
 export { judgeQuarter, quarterlyPrestigeRulesVersion } from './rules/quarterlyPrestigeRules.mjs';
 // Equoria-jyf8c.5: ranks a horse had earned and was not given, for the nightly job.
-export { catchUpHorsePrestigeRanks } from './services/horsePrestigeRanks.mjs';
+// loadPrestigeRanks: the ranks horses hold, for the shows that ask for one (Equoria-3siaj.3).
+export { catchUpHorsePrestigeRanks, loadPrestigeRanks } from './services/horsePrestigeRanks.mjs';
 // Equoria-2xni0.4: names the breeders of standing in each breed, for the nightly job.
 export { nameBreederStandings } from './services/breederStandingService.mjs';
 // Equoria-2xni0.6: a Registry Championship takes, and is opened for, the horses in its breed's registry.

@@ -9,11 +9,11 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
-import { loadPrestigeRanks, prestigeRankRefusal } from '../../../utils/competitionEntryRules.mjs';
+import { prestigeRankRefusal } from '../../../utils/competitionEntryRules.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { liveAgeBelowClauses } from '../../../utils/horseAge.mjs';
 import logger from '../../../utils/logger.mjs';
-import { readEntryBarn } from '../../horses/index.mjs';
+import { loadPrestigeRanks, readEntryBarn } from '../../horses/index.mjs';
 import { majorEventClasses } from '../rules/competitionRewards.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import {

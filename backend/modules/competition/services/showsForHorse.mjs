@@ -20,11 +20,10 @@ import {
   evaluateEntryRules,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
-  loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import logger from '../../../utils/logger.mjs';
 import { checkGroomMayWork, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
-import { loadRegistryBreeds } from '../../horses/index.mjs';
+import { loadPrestigeRanks, loadRegistryBreeds } from '../../horses/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { rankRuleOf } from '../rules/majorEventRules.mjs';

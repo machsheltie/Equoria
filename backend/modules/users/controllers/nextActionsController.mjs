@@ -68,7 +68,6 @@ import {
   evaluateEntryRules,
   isLevelLimited,
   loadActiveAssignments,
-  loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import {
@@ -86,7 +85,11 @@ import {
   hasBadHealth,
   hungerFeedingPlan,
 } from '../../../utils/horseHealth.mjs';
-import { damBreedingCooldownEndsAt, loadRegistryBreeds } from '../../horses/index.mjs';
+import {
+  damBreedingCooldownEndsAt,
+  loadPrestigeRanks,
+  loadRegistryBreeds,
+} from '../../horses/index.mjs';
 import {
   resultsOfPlayer,
   listedResultIdsOfPlayer,

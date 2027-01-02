@@ -17,12 +17,11 @@ import {
   isLevelLimited,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
-  loadPrestigeRanks,
   paradeGroomRefusal,
   riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
-import { loadRegistryBreeds } from '../../horses/index.mjs';
+import { loadPrestigeRanks, loadRegistryBreeds } from '../../horses/index.mjs';
 import {
   horseLevelForShow,
   horseLevelSelect,

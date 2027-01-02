@@ -1425,6 +1425,11 @@
       "reason": "Equoria-3siaj.5: inserts at most the game-held Qualifiers, Championships and Invitationals of the week that holds its clock, each found by its own event class, key and level, and only from the first Mondays it is handed (none are set in the game yet). It updates and deletes no row, a player's or the game's."
     },
     {
+      "name": "openMissingEvents",
+      "files": ["backend/modules/competition/shows/majorEventService.mjs"],
+      "reason": "Equoria-2xni0.6: the loop of openMajorEvents. Inserts a game-held show for each event in the list it is handed, unless one with that event class, key and level is there, each in a short transaction of its own. Its only locks are those of the insert: the new show, its unique key, and a key-share on the breed a Registry Championship names; no table lock, and none on a player's row. It updates and deletes no row, a player's or the game's."
+    },
+    {
       "name": "getSettledShowIds",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "Equoria-4m2ca.7: reads which of the shows handed to it are settled; no writes."

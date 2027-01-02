@@ -7,6 +7,7 @@
  * - catchUpHorsePrestigeRanks does the same for horses that were missed: the nightly job. It
  *   looks at every horse every time, so a missed night needs no care. Never add a date filter.
  * - shownPrestigeRanks reads the ranks players see (Equoria-jyf8c.6).
+ * - loadPrestigeRanks reads every rank held, for the rules of show entry (Equoria-3siaj.3).
  *
  * The first two hold the horse's row while they judge it, so two shows of one horse, or a show
  * and the catch-up, are judged one after the other. Ranks are only ever inserted: never updated, never
@@ -333,4 +334,29 @@ async function firstUnsettledResults(db, horseIds) {
     orderBy: { id: 'desc' },
   });
   return new Map(rows.map(({ id, horseId }) => [horseId, id])); // the lowest id is set last
+}
+
+/**
+ * The Prestige ranks of these horses, read once for any number of shows. Works with the
+ * prisma client or a tx client.
+ *
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<(horseId: number, scopeKey: string|null) => string[]>} the ranks one horse
+ *   holds in one kind of competition (constants/prestigeRanks prestigeScopeOf)
+ */
+export async function loadPrestigeRanks(db, horseIds) {
+  const rows =
+    horseIds.length > 0
+      ? await db.horsePrestigeRank.findMany({
+          where: { horseId: { in: horseIds } },
+          select: { horseId: true, scopeKey: true, rank: true },
+        })
+      : [];
+  const held = new Map();
+  for (const { horseId, scopeKey, rank } of rows) {
+    const key = `${horseId}:${scopeKey}`;
+    held.set(key, [...(held.get(key) ?? []), rank]);
+  }
+  return (horseId, scopeKey) => held.get(`${horseId}:${scopeKey}`) ?? [];
 }

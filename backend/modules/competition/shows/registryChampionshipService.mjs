@@ -6,8 +6,9 @@
  *
  * "Could enter" is the horse's breed registry, its Conformation rank and its age, by the rules its
  * entry meets, and a player who is not banned: a banned account is refused on every request
- * (authenticateToken), so it could not enter. Health, the groom, the player's coins and a freeze,
- * which ends, change from day to day and are not counted.
+ * (authenticateToken), so it could not enter. A frozen player still counts toward the five,
+ * because a freeze ends. Health, the groom and the player's coins change from day to day and are
+ * not looked at.
  *
  * A call later in the same week is a catch-up. It opens what an earlier call could not, and counts
  * again, so it also opens a breed that has come to five players since Monday; that show still gets
