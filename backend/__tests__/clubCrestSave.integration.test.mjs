@@ -288,8 +288,15 @@ describe('PUT /api/v1/crest/clubs/:clubId', () => {
 
   it('needs a signed-in player, the CSRF token and a body of at most 2 KB', async () => {
     const path = `/api/v1/crest/clubs/${made.club.id}`;
-    const signedOut = await request(app).put(path).set('Origin', origin).send(testCrest());
-    expect([401, 403]).toContain(signedOut.status);
+    // Valid signed-out CSRF credentials, so only the sign-in check can refuse this request.
+    const anonymous = await fetchCsrf(app, { origin });
+    const signedOut = await request(app)
+      .put(path)
+      .set('Origin', origin)
+      .set('Cookie', anonymous.cookieHeader)
+      .set('X-CSRF-Token', anonymous.csrfToken)
+      .send(testCrest());
+    expect(signedOut.status).toBe(401);
     expect(signedOut.body.message).not.toBe(notPresident.message);
 
     const noCsrf = await request(app)
