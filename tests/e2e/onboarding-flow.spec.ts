@@ -437,10 +437,18 @@ test.describe('Onboarding Flow', () => {
       });
       const goThere = page.getByRole('button', { name: /^Go to / });
       if (await goThere.isVisible()) await goThere.click();
-      await page.waitForLoadState('networkidle');
 
+      // Not every card has its button on screen for a brand-new player.
+      const present = await page
+        .locator(`[data-onboarding-target="${target}"]`)
+        .first()
+        .waitFor({ state: 'visible', timeout: 10000 })
+        .then(
+          () => true,
+          () => false
+        );
       // A page that fills in late gets its ring at the next resize or scroll.
-      if ((await page.locator(`[data-onboarding-target="${target}"]`).count()) > 0) {
+      if (present) {
         await page.evaluate(() => window.dispatchEvent(new Event('resize')));
         await expect(ring, `${target}: no ring`).toBeVisible();
         ringed.push(target);
@@ -464,6 +472,6 @@ test.describe('Onboarding Flow', () => {
       await page.getByRole('button', { name: /^Next/ }).click();
     }
 
-    expect(ringed, 'the tour must have shown rings to check').toContain('bank-claim-button');
+    expect(ringed, 'the cards that had a button to ring').toEqual(targets);
   });
 });
