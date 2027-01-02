@@ -34,7 +34,7 @@ const jobNames: Record<string, string> = {
   monthlyPresidentVotes: 'Opening the monthly club president votes',
   staffPayCatchUp: 'Settling staff pay weeks that were missed',
   prestigeRankCatchUp:
-    'Giving horses Prestige ranks they had already earned, and Laurel Gold for new ranks',
+    'Giving horses Prestige ranks they had already earned, and Laurel Gold and notices for new ranks',
   breederStandings: 'Giving breeders their standing in each breed',
   membershipTokens: 'Giving Premium members their monthly tokens',
   riderHallOfFame: 'Choosing the rider of the month for the rider Hall of Fame',

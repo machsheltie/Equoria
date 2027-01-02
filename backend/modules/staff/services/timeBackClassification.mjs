@@ -147,6 +147,8 @@ export const neverMovedFields = Object.freeze([
   'HorsePrestigeEvent.ranAt',
   'HorsePrestigeRank.reachedAt',
   'HorsePrestigeRank.createdAt',
+  // Equoria-bh5ex: when an owner was told of a rank is a permanent record too.
+  'HorsePrestigeRank.ownerToldAt',
   'HorsePrestigeAward.awardedAt',
   'HorsePrestigeAward.createdAt',
   // Equoria-c72yq/tszxl: when a player dismissed a foal's birth card is a record, never a game clock.

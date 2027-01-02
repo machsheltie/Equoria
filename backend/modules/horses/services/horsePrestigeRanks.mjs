@@ -10,7 +10,8 @@
  *
  * The first two hold the horse's row while they judge it, so two shows of one horse, or a show
  * and the catch-up, are judged one after the other. Ranks are only ever inserted: never updated, never
- * deleted, whatever happens to the horse's points, age or owner. A record that cannot be judged
+ * deleted, whatever happens to the horse's points, age or owner. The one exception is the mark that
+ * the owner was told of a rank (prestigeRankNotices.mjs, Equoria-bh5ex). A record that cannot be judged
  * throws: hiding it would hide a rank that is owed.
  */
 

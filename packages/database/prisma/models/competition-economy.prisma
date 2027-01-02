@@ -314,7 +314,8 @@ model HorsePrestigeEvent {
 }
 
 /// Equoria-jyf8c.2: a Prestige rank a horse reached, for good (bible vol 13: never decays).
-/// Append-only: written once by the rank judging (Equoria-jyf8c.5), never changed or removed.
+/// Append-only: written once by the rank judging (Equoria-jyf8c.5), never changed or removed, except
+/// for the one mark `ownerToldAt` (Equoria-bh5ex).
 model HorsePrestigeRank {
   id              Int                 @id @default(autoincrement())
   horseId         Int
@@ -338,6 +339,9 @@ model HorsePrestigeRank {
   rulesVersion    String
   /// The settledAt of the ledger row that completed the rank.
   reachedAt       DateTime
+  /// When the nightly job told the horse's owner, or found the horse without one. Null: still to
+  /// be told. Ranks from before the notices were marked by the migration.
+  ownerToldAt     DateTime?
   createdAt       DateTime            @default(now())
   horse           Horse               @relation(fields: [horseId], references: [id], onDelete: Cascade)
   prestigeEvent   HorsePrestigeEvent? @relation(fields: [prestigeEventId], references: [id], onDelete: SetNull)

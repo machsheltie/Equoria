@@ -57,6 +57,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - friendRequest          (friendships — a player asked you to be friends, Equoria-korit.1)
  *   - friendAccepted         (friendships — a player you asked said yes, Equoria-korit.1)
  *   - themeReminder          (themeReminder — next month has no published theme, Equoria-4m2ca.2)
+ *   - prestigeRankReached    (prestigeRankNotices — your horse reached a new Prestige rank, Equoria-bh5ex)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -106,6 +107,8 @@ export const sseEventNames = [
   'friendAccepted',
   // Equoria-4m2ca.2: the Head Admin is told that next month has no published theme.
   'themeReminder',
+  // Equoria-bh5ex: a horse of the player's reached a new Prestige rank in the night.
+  'prestigeRankReached',
 ] as const;
 
 /**

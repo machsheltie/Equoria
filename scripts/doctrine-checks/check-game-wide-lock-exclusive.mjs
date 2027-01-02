@@ -307,6 +307,8 @@ export const scopableEntryPoints = {
   runBreederStandings: /\buserIds\b/,
   // Equoria-hmm14.6: the Laurel Gold of every horse's ranks, unless handed the horses.
   grantLaurelGold: /\bhorseIds\b/,
+  // Equoria-bh5ex: the notices of every horse's new Prestige ranks, unless handed the horses.
+  tellOwnersOfPrestigeRanks: /\bhorseIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */
