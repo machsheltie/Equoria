@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { friendsKey, useFriends } from '@/hooks/api/useFriends';
 import type { FriendAction, FriendLists } from '@/lib/api/friends';
-import { FriendActions, focusIsLoose } from './FriendActions';
+import { FriendActions } from './FriendActions';
 import { doneWords, friendDay } from './friendWords';
 import '@/styles/friends.css';
 
@@ -48,7 +48,7 @@ export function FriendLine({ username }: { username: string }) {
   // The button just pressed is going: keep a keyboard player on the line. Once, at the press,
   // and without scrolling: a later change to the lists must not pull the page back here.
   const settle = (action: FriendAction) => {
-    if (focusIsLoose() || line.current?.contains(document.activeElement)) {
+    if (line.current?.contains(document.activeElement)) {
       line.current?.focus({ preventScroll: true });
     }
     setDone(action);
