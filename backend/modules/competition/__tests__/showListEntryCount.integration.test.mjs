@@ -51,8 +51,9 @@ const tag = randomBytes(5).toString('hex');
 const prefix = `TestFixture-yuey7-${tag}`;
 const origin = 'http://localhost:3000';
 const dayMs = 24 * 60 * 60 * 1000;
-// Sorts ahead of the shows other suites make, on both lists' order.
-const runDate = new Date('1980-01-01T12:00:00.000Z');
+// Ahead of ordinary shows on both lists, but after competitionListView's fixtures of 1990, which
+// must head the list when the two files run side by side.
+const runDate = new Date('1995-01-01T12:00:00.000Z');
 const closeDate = new Date(Date.now() + 3 * dayMs);
 const entryCounts = [0, 1, 3];
 
