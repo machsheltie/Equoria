@@ -24,6 +24,11 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * no two-copy founder. New contract: 0.1 percent each have two copies of Cream, W20 and SW2, taken from the 0.5 percent with
+ * one; no more horses carry any of them, and Grey stays as it is. SB1 stays at one copy. This replaces any line above that
+ * says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,10 +69,10 @@ const sealNameOfShade = {
   chocolate: 'Chocolate Seal Brown',
 };
 const rareLoci = [
-  { locus: 'Cr_Cream', pair: 'n/Cr', common: 'n/n' },
-  { locus: 'W_DominantWhite', pair: 'W20/w', common: 'w/w' },
-  { locus: 'SB1_Sabino1', pair: 'SB1/n', common: 'n/n' },
-  { locus: 'SW_SplashWhite', pair: 'SW2/n', common: 'n/n' },
+  { locus: 'Cr_Cream', pair: 'n/Cr', two: 'Cr/Cr', percent: 0.4 },
+  { locus: 'W_DominantWhite', pair: 'W20/w', two: 'W20/W20', percent: 0.4 },
+  { locus: 'SB1_Sabino1', pair: 'SB1/n', two: null, percent: 0.5 },
+  { locus: 'SW_SplashWhite', pair: 'SW2/n', two: 'SW2/SW2', percent: 0.4 },
 ];
 
 describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
@@ -75,9 +80,9 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
   let breedName;
   let offList = 0;
   let greyPhenotypes = 0;
-  let twoCopyFounders = 0;
   let sealBuckskin = 0;
   const rareCounts = Object.fromEntries(rareLoci.map(({ locus }) => [locus, 0]));
+  const twoCopyCounts = Object.fromEntries(rareLoci.map(({ locus }) => [locus, 0]));
   const sealCounts = new Map();
 
   beforeAll(() => {
@@ -90,11 +95,11 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
           offList++;
         }
       }
-      for (const { locus, pair, common } of rareLoci) {
+      for (const { locus, pair, two } of rareLoci) {
         if (genotype[locus] === pair) {
           rareCounts[locus]++;
-        } else if (genotype[locus] !== common) {
-          twoCopyFounders++;
+        } else if (genotype[locus] === two) {
+          twoCopyCounts[locus]++;
         }
       }
     }
@@ -133,15 +138,15 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
     expect(offList).toBe(0);
   });
 
-  it('stores exactly the four one-copy rare rolls at 0.995 / 0.005 and nothing else changed', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+  it('stores exactly the four rare genes at 0.005 in all, a fifth of it two copies except for SB1, and nothing else changed', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW2/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW2/n': 0.005 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW2/n', 'SW2/SW2']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW2/n': 0.004, 'SW2/SW2': 0.001 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.12, 'G/g': 0.55, 'G/G': 0.33 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
@@ -162,12 +167,19 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.15, flaxen: 0.05, pangare: 0.05, rabicano: 0.04 });
   });
 
-  it.each(rareLoci.map(r => [r.locus, r.pair]))('%s %s rolls at about 1 in 200 founders (0.5%)', locus => {
-    near((rareCounts[locus] / genotypeRolls) * 100, 0.5, genotypeRolls, rareCap);
-  });
+  it.each(rareLoci.map(r => [r.locus, r.pair, r.percent]))(
+    '%s %s rolls on %s percent of founders',
+    (locus, _, percent) => {
+      near((rareCounts[locus] / genotypeRolls) * 100, percent, genotypeRolls, rareCap);
+    },
+  );
 
-  it('seeds no two-copy founder for any rare locus', () => {
-    expect(twoCopyFounders).toBe(0);
+  it('seeds two copies of Cream, W20 and SW2 on 0.1 percent of founders each, and never two of SB1', () => {
+    for (const { locus, two } of rareLoci.filter(r => r.two)) {
+      expect([two, twoCopyCounts[locus] > 0]).toEqual([two, true]);
+      near((twoCopyCounts[locus] / genotypeRolls) * 100, 0.1, genotypeRolls, rareCap);
+    }
+    expect(twoCopyCounts.SB1_Sabino1).toBe(0);
   });
 
   it('keeps the Grey family at 88% of founders', () => {
@@ -219,7 +231,7 @@ describe('Lipizzan coat colors (Equoria-l3r4r)', () => {
 
   it('sizes every statistical assertion at four sampling deviations or more', () => {
     const multiples = [
-      ['rare founder', deviationsInTolerance(0.5, genotypeRolls, rareCap)],
+      ...[0.5, 0.4, 0.1].map(percent => ['rare founder', deviationsInTolerance(percent, genotypeRolls, rareCap)]),
       ['Grey family', deviationsInTolerance(88, phenotypeRolls, familyCap)],
       ['Seal Brown shade', deviationsInTolerance(16.6667, sealRolls, shadeCap)],
     ];

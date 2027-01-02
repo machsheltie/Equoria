@@ -64,6 +64,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * new horses have one Cream, one Splash White or one W20 copy at most; two are for foals. New contract: 0.1 percent of new
+ * horses each have two Creams, two Splash White genes or two W20 copies, taken from the horses with one; no more horses carry
+ * any of them. One-Cream coats are a thirtieth rarer and the eight two-Cream coats are sold. Shares worked out from the
+ * weights, as above. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -122,38 +128,52 @@ const shadeTargets = [
   { names: ['Nonfading Black'], percent: 1.2869 },
   { names: ['Fading Black'], percent: 1.2869 },
   ...sealNames.map(name => ({ names: [name], percent: 0.1361 })),
-  { names: ['Golden Palomino'], percent: 0.6351 },
-  { names: ['Light Palomino'], percent: 0.3811 },
-  { names: ['Dark Palomino'], percent: 0.3048 },
-  { names: ['Classic Palomino'], percent: 0.8891 },
-  { names: ['Chocolate Palomino'], percent: 0.2032 },
-  { names: ['Isabella Palomino'], percent: 0.127 },
-  { names: ['Golden Buckskin'], percent: 0.0445 },
-  { names: ['Buttermilk Buckskin'], percent: 0.027 },
-  { names: ['Classic Buckskin'], percent: 0.0716 },
-  { names: ['Copper Buckskin'], percent: 0.0159 },
-  { names: ['Wild Buckskin'], percent: 0.0014 },
+  { names: ['Golden Palomino'], percent: 0.6139 },
+  { names: ['Light Palomino'], percent: 0.3684 },
+  { names: ['Dark Palomino'], percent: 0.2947 },
+  { names: ['Classic Palomino'], percent: 0.8595 },
+  { names: ['Chocolate Palomino'], percent: 0.1965 },
+  { names: ['Isabella Palomino'], percent: 0.1228 },
+  { names: ['Golden Buckskin'], percent: 0.0431 },
+  { names: ['Buttermilk Buckskin'], percent: 0.0261 },
+  { names: ['Classic Buckskin'], percent: 0.0692 },
+  { names: ['Copper Buckskin'], percent: 0.0154 },
+  { names: ['Wild Buckskin'], percent: 0.0013 },
   { names: ['Silver Bay'], percent: 0.3312 },
   { names: ['Silver Black'], percent: 0.1643 },
-  { names: ['Smoky Black'], percent: 0.0796 },
+  { names: ['Smoky Black'], percent: 0.0769 },
   { names: ['Red Roan'], percent: 2.5404 },
-  { names: ['Blue Roan'], percent: 0.0821 },
+  { names: ['Blue Roan'], percent: 0.082 },
   { names: ['Bay Roan'], percent: 0.1608 },
   { names: ['Seal Brown Roan'], percent: 0.0261 },
-  { names: ['Palomino Roan'], percent: 0.0786 },
-  { names: ['Buckskin Roan'], percent: 0.005 },
-  { names: ['Seal Buckskin'], percent: 0.0269 },
+  { names: ['Palomino Roan'], percent: 0.076 },
+  { names: ['Buckskin Roan'], percent: 0.0048 },
+  { names: ['Seal Buckskin'], percent: 0.026 },
   { names: ['Silver Seal'], percent: 0.0537 },
   { names: ['Silver Bay Roan'], percent: 0.0102 },
-  { names: ['Silver Buckskin'], percent: 0.0102 },
+  { names: ['Silver Buckskin'], percent: 0.0099 },
   { names: ['Silver Blue Roan'], percent: 0.0052 },
-  { names: ['Silver Smoky Black'], percent: 0.0051 },
+  { names: ['Silver Smoky Black'], percent: 0.0049 },
   { names: ['Dapple Grey'], percent: 0.6666 },
   { names: ['Rose Grey'], percent: 1 },
   { names: ['Light Dapple Grey'], percent: 0.3333 },
   { names: ['White Grey'], percent: 0.3333 },
   { names: ['Fleabitten Grey'], percent: 0.3333 },
   { names: ['Steel Grey'], percent: 0.3333 },
+];
+// The two-Cream coats: the first four turn up in every stream of this size, the other four are met 5 times or fewer on
+// average, so their shares are checked but a stream without one is no fault.
+const doubleCreamTargets = [
+  { names: ['Cremello'], percent: 0.0873 },
+  { names: ['Perlino'], percent: 0.0053 },
+  { names: ['Smoky Cream'], percent: 0.00274 },
+  { names: ['Seal Perlino'], percent: 0.00092 },
+];
+const rareDoubleCreamTargets = [
+  { names: ['Silver Perlino'], percent: 0.00035 },
+  { names: ['Perlino Roan'], percent: 0.00017 },
+  { names: ['Silver Smoky Cream'], percent: 0.00017 },
+  { names: ['Wild Perlino'], percent: 0.00005 },
 ];
 // The families whose colorName stays and whose shade carries the split (whole-breed percent of each shade).
 const shadeOfNameTargets = [
@@ -169,7 +189,7 @@ const shadeOfNameTargets = [
   { name: 'Silver Black', shade: 'light', percent: 0.0493 },
   { name: 'Silver Black', shade: 'standard', percent: 0.0657 },
   { name: 'Silver Black', shade: 'dark', percent: 0.0493 },
-  { name: 'Smoky Black', shade: 'standard', percent: 0.0796 },
+  { name: 'Smoky Black', shade: 'standard', percent: 0.0769 },
 ];
 const familyShareTargets = [
   {
@@ -201,12 +221,12 @@ const familyShareTargets = [
       'Chocolate Palomino',
       'Isabella Palomino',
     ],
-    percent: 2.5404,
+    percent: 2.4557,
   },
   {
     label: 'Buckskin',
     names: ['Golden Buckskin', 'Buttermilk Buckskin', 'Classic Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
-    percent: 0.1605,
+    percent: 0.1551,
   },
   { label: 'Grey (all names)', names: greyNames, percent: 3 },
 ];
@@ -220,11 +240,14 @@ const genotypeShareTargets = [
   { label: 'Silver carriers', percent: 6 },
   { label: 'Splash White carriers', percent: 3 },
   { label: 'W20 carriers', percent: 0.5 },
+  { label: 'Two Creams', percent: 0.1 },
+  { label: 'Two Splash White genes', percent: 0.1 },
+  { label: 'Two W20 copies', percent: 0.1 },
 ];
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four the
 // breed's Cream, Silver and Roan genes roll, and all the rest, which it has no gene for. The namer lockstep test keeps this
 // complete.
-const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Buckskin', 'Silver Seal'];
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Buckskin', 'Seal Perlino', 'Silver Seal'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -240,7 +263,6 @@ const absentSealModifierNames = [
   'Seal Dun',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -277,7 +299,11 @@ const chestnutNameOfShade = {
   dark: ['Dark Chestnut', 'Liver Chestnut'],
 };
 const chestnutLoci = { E_Extension: 'e/e', G_Gray: 'g/g', Rn_Roan: 'rn/rn', Cr_Cream: 'n/n' };
-const knownNames = new Set([...shadeTargets.flatMap(target => target.names), ...chestnutNames]);
+const knownNames = new Set([
+  ...[...shadeTargets, ...doubleCreamTargets].flatMap(target => target.names),
+  ...chestnutNames,
+]);
+const rareNames = new Set(rareDoubleCreamTargets.flatMap(target => target.names));
 
 describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
   let profile;
@@ -285,7 +311,6 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
   let offList = 0;
   let sabinoGenotypes = 0;
   let sabinoPhenotypes = 0;
-  let doubleW20 = 0;
   let whiteHorses = 0;
   const genotypeCounts = {
     'e/e': 0,
@@ -297,6 +322,9 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
     silver: 0,
     splash: 0,
     w20: 0,
+    doubleCream: 0,
+    doubleSplash: 0,
+    doubleW20: 0,
   };
   const shadeCounts = new Map();
   const shadeOfNameCounts = new Map();
@@ -331,8 +359,14 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
       if (genotype.W_DominantWhite.includes('W20')) {
         genotypeCounts.w20++;
       }
+      if (genotype.Cr_Cream === 'Cr/Cr') {
+        genotypeCounts.doubleCream++;
+      }
+      if (genotype.SW_SplashWhite === 'SW1/SW1') {
+        genotypeCounts.doubleSplash++;
+      }
       if (genotype.W_DominantWhite === 'W20/W20') {
-        doubleW20++;
+        genotypeCounts.doubleW20++;
       }
       if (genotype.SB1_Sabino1 !== 'n/n') {
         sabinoGenotypes++;
@@ -381,27 +415,27 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005, 'W20/W20': 0 });
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     const sum = Object.values(profile.alleleWeights.W_DominantWhite).reduce((a, b) => a + b, 0);
     expect(sum).toBeCloseTo(1, 10);
   });
 
-  it('never rolls Sabino 1 in a genotype or a phenotype, never a double W20, and no founder is a white horse', () => {
+  it('never rolls Sabino 1 in a genotype or a phenotype, and no founder is a white horse, two W20 copies or not', () => {
     expect(sabinoGenotypes).toBe(0);
     expect(sabinoPhenotypes).toBe(0);
-    expect(doubleW20).toBe(0);
+    expect(genotypeCounts.doubleW20).toBeGreaterThan(0);
     expect(whiteHorses).toBe(0);
   });
 
-  it('leaves true Dun, Cream, Silver, Grey, Roan, Splash White and the markings as they were', () => {
+  it('leaves true Dun, Silver, Grey, Roan, the Cream and Splash White carriers and the markings as they were', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.9, 'E/e': 0.08, 'E/E': 0.02 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.029, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.94, 'Z/n': 0.06 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.97, 'G/g': 0.03 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.97, 'Rn/rn': 0.03 });
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.03 });
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1 });
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 1 });
     expect(profile.markingBias.face).toEqual({ none: 0.3, star: 0.24, strip: 0.16, blaze: 0.16, snip: 0.14 });
@@ -477,6 +511,9 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
       'Silver carriers': genotypeCounts.silver,
       'Splash White carriers': genotypeCounts.splash,
       'W20 carriers': genotypeCounts.w20,
+      'Two Creams': genotypeCounts.doubleCream,
+      'Two Splash White genes': genotypeCounts.doubleSplash,
+      'Two W20 copies': genotypeCounts.doubleW20,
     })[label] / wholeRolls;
 
   it('rolls every genotype share within 4.2 sampling deviations (Chestnut, Grey, Roan, Cream, Silver, Splash White, W20)', () => {
@@ -494,14 +531,14 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
     ]);
 
   it('rolls only the named coats and every named coat appears', () => {
-    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name) && !rareNames.has(name))).toEqual([]);
     for (const name of knownNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
   });
 
   it('rolls every coat name and shade within its own tolerance of the hard-coded share (cap 0.15 points)', () => {
-    for (const { names, percent } of shadeTargets) {
+    for (const { names, percent } of [...shadeTargets, ...doubleCreamTargets, ...rareDoubleCreamTargets]) {
       near(names, percent, shadeCap);
     }
   });
@@ -535,7 +572,7 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
 
   it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
     const multiples = [
-      ...shadeTargets.map(({ names, percent }) => [
+      ...[...shadeTargets, ...doubleCreamTargets, ...rareDoubleCreamTargets].map(({ names, percent }) => [
         names.join('/'),
         deviationsInTolerance(percent, wholeRolls, shadeCap),
       ]),
@@ -603,10 +640,11 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
-  it('rolls the seal brown modifiers it does have by their own names, Seal Brown Roan, Seal Buckskin and Silver Seal', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Brown Roan', 'Seal Buckskin', 'Silver Seal']);
+  it('rolls the seal brown modifiers it does have by their own names, Seal Brown Roan, Seal Buckskin, Seal Perlino and Silver Seal', () => {
+    expect(rollingSealModifierNames).toEqual(['Seal Brown Roan', 'Seal Buckskin', 'Seal Perlino', 'Silver Seal']);
     near(['Seal Brown Roan'], 0.0261, shadeCap);
-    near(['Seal Buckskin'], 0.0269, shadeCap);
+    near(['Seal Buckskin'], 0.026, shadeCap);
+    near(['Seal Perlino'], 0.00092, shadeCap);
     near(['Silver Seal'], 0.0537, shadeCap);
   });
 });

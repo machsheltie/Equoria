@@ -34,6 +34,23 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Lipizzan.txt'), 'utf8'),
   'Lipizzan.txt',
 );
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+// this migration ends at today's seed. New contract: a later one sells two copies, so these are the values of its own time.
+const written = {
+  ...profile,
+  allowedAlleles: {
+    ...profile.allowedAlleles,
+    Cr_Cream: ['n/n', 'n/Cr'],
+    W_DominantWhite: ['w/w', 'W20/w'],
+    SW_SplashWhite: ['n/n', 'SW2/n'],
+  },
+  alleleWeights: {
+    ...profile.alleleWeights,
+    Cr_Cream: { 'n/n': 0.995, 'n/Cr': 0.005 },
+    W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 },
+    SW_SplashWhite: { 'n/n': 0.995, 'SW2/n': 0.005 },
+  },
+};
 const priorProfile = () => {
   const previous = JSON.parse(JSON.stringify(profile));
   for (const [locus, pair] of [
@@ -76,21 +93,23 @@ describe('Lipizzan in the real database (Equoria-l3r4r)', () => {
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores the four rare one-copy founder rolls and leaves classic Roan absent', () => {
+  it('stores the four rare founder genes, three of them in one copy or two, and leaves classic Roan absent', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only in a new horse. New contract: some carriers have two; no more horses carry it.
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
+    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
     expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
-    expect(allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW2/n']);
-    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW2/n': 0.005 });
+    expect(allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW2/n', 'SW2/SW2']);
+    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW2/n': 0.004, 'SW2/SW2': 0.001 });
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its own time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -99,7 +118,7 @@ describe('Lipizzan in the real database (Equoria-l3r4r)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: written },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -117,8 +136,8 @@ describe('Lipizzan in the real database (Equoria-l3r4r)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.allowedAlleles?.Cr_Cream).toEqual(profile.allowedAlleles.Cr_Cream);
-      expect(result.breedGeneticProfile.alleleWeights?.SW_SplashWhite).toEqual(profile.alleleWeights.SW_SplashWhite);
+      expect(result.breedGeneticProfile.allowedAlleles?.Cr_Cream).toEqual(written.allowedAlleles.Cr_Cream);
+      expect(result.breedGeneticProfile.alleleWeights?.SW_SplashWhite).toEqual(written.alleleWeights.SW_SplashWhite);
     });
   });
 

@@ -64,6 +64,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract:
+ * new horses have one Cream or one W20 copy at most; two are for foals. New contract: a fifth of the carriers of each have two
+ * copies, so 0.1 percent of new horses have two Creams and 0.1 percent two W20; no more horses carry either. The one-Cream
+ * coats are a fifth rarer and the nine two-Cream coats are sold. Shares worked out from the weights, as above. This replaces
+ * any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -171,7 +177,7 @@ const nameTargets = {
   'Red Chestnut': 1.19782,
   'Standard Chestnut': 1.08553,
   'Grulla Roan': 0.87998,
-  'Bay Roan': 0.86401,
+  'Bay Roan': 0.86227,
   'Honey Bay': 0.80525,
   'Black Seal Brown': 0.4941,
   'Chocolate Seal Brown': 0.4941,
@@ -179,35 +185,46 @@ const nameTargets = {
   'Light Seal Brown': 0.4941,
   'Mahogany Seal Brown': 0.4941,
   'Standard Seal Brown': 0.4941,
-  'Seal Brown Roan': 0.4752,
-  'Blue Roan': 0.44002,
+  'Seal Brown Roan': 0.47472,
+  'Blue Roan': 0.4387,
   'Light Chestnut': 0.41175,
   'Red Dun Roan': 0.39999,
   'Dark Chestnut': 0.39303,
   'Liver Chestnut': 0.39303,
   'Golden Chestnut': 0.26202,
-  'Red Roan': 0.19902,
-  Dunskin: 0.1658,
+  'Red Roan': 0.19862,
+  Dunskin: 0.13264,
   'Wild Bay': 0.14549,
-  'Smoky Grulla': 0.08402,
-  'Smoky Black': 0.04138,
-  Dunalino: 0.03819,
-  'Classic Buckskin': 0.03642,
-  'Seal Brown Dunskin': 0.03025,
-  'Golden Buckskin': 0.02266,
-  'Buttermilk Buckskin': 0.01376,
-  'Seal Buckskin': 0.01489,
-  'Copper Buckskin': 0.00809,
-  'Classic Palomino': 0.00658,
-  'Golden Palomino': 0.0047,
-  'Buckskin Roan': 0.0043,
-  'Light Palomino': 0.00282,
-  'Dark Palomino': 0.00226,
-  'Chocolate Palomino': 0.0015,
-  'Palomino Roan': 0.00099,
-  'Isabella Palomino': 0.00094,
-  'Wild Buckskin': 0.00073,
+  'Smoky Grulla': 0.06721,
+  'Smoky Black': 0.03311,
+  Dunalino: 0.03055,
+  'Classic Buckskin': 0.02913,
+  'Seal Brown Dunskin': 0.0242,
+  'Golden Buckskin': 0.01813,
+  'Buttermilk Buckskin': 0.01101,
+  'Seal Buckskin': 0.01192,
+  'Copper Buckskin': 0.00647,
+  'Classic Palomino': 0.00527,
+  'Golden Palomino': 0.00376,
+  'Buckskin Roan': 0.00344,
+  'Light Palomino': 0.00226,
+  'Dark Palomino': 0.00181,
+  'Chocolate Palomino': 0.0012,
+  'Palomino Roan': 0.00079,
+  'Isabella Palomino': 0.00075,
+  'Wild Buckskin': 0.00058,
+  'Perlino Dun': 0.0349,
+  'Smoky Cream Dun': 0.01769,
+  Perlino: 0.01619,
+  'Seal Perlino': 0.0095,
+  'Smoky Cream': 0.00871,
+  'Cremello Dun': 0.00804,
+  Cremello: 0.00396,
+  'Perlino Roan': 0.00086,
+  'Wild Perlino': 0.00015,
 };
+// About 3 horses of the whole stream: its share is checked, but a stream without one is no fault.
+const mayBeMissing = ['Wild Perlino'];
 const pairTargets = {
   'Bay Dun|standard': 13.1973,
   'Bay Dun|light': 9.898,
@@ -222,22 +239,15 @@ const pairTargets = {
   'Red Dun|dark': 2.2799,
 };
 const genotypeTargets = [
-  { key: 'Cr_Cream:n/Cr', label: 'single Cream n/Cr', percent: 0.5 },
-  { key: 'W_DominantWhite:W20/w', label: 'W20/w', percent: 0.5 },
+  { key: 'Cr_Cream:n/Cr', label: 'single Cream n/Cr', percent: 0.4 },
+  { key: 'Cr_Cream:Cr/Cr', label: 'double Cream Cr/Cr', percent: 0.1 },
+  { key: 'W_DominantWhite:W20/w', label: 'W20/w', percent: 0.4 },
+  { key: 'W_DominantWhite:W20/W20', label: 'W20/W20', percent: 0.1 },
   { key: 'D_Dun:D/D', label: 'two-copy Dun D/D', percent: 5 },
   { key: 'Rn_Roan:Rn/rn', label: 'classic Roan carriers', percent: 5 },
 ];
-// Founder names no genotype of this profile can roll (no Silver, Champagne, Pearl, Mushroom, Grey or pattern gene; Cr/Cr is
-// foal-only, so the double-Cream names are checked by forced loci below, not as founders).
+// Founder names no genotype of this profile can roll (no Silver, Champagne, Pearl, Mushroom, Grey or pattern gene).
 const neverRollNames = [
-  'Seal Perlino',
-  'Perlino',
-  'Perlino Dun',
-  'Perlino Roan',
-  'Cremello',
-  'Cremello Dun',
-  'Smoky Cream',
-  'Smoky Cream Dun',
   'Seal Pearl',
   'Mushroom Seal Brown',
   'Sable',
@@ -279,22 +289,21 @@ const forcedNames = [
   ['Seal Dun', { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'D/nd1' }, 'Seal Dun'],
   ['Seal Dun on D/D', { E_Extension: 'E/e', A_Agouti: 'At/a', D_Dun: 'D/D' }, 'Seal Dun'],
   ['Seal Brown Roan', { E_Extension: 'E/e', A_Agouti: 'At/a', Rn_Roan: 'Rn/rn' }, 'Seal Brown Roan'],
-  ['Seal Perlino (foal of two carriers)', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'Cr/Cr' }, 'Seal Perlino'],
+  ['Seal Perlino (two Creams)', { E_Extension: 'E/e', A_Agouti: 'At/a', Cr_Cream: 'Cr/Cr' }, 'Seal Perlino'],
   ['Buckskin', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, buckskinNames],
   ['Dunskin', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Dunskin'],
   ['Palomino', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr' }, palominoNames],
   ['Dunalino', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Dunalino'],
   ['Smoky Black', { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr' }, 'Smoky Black'],
   ['Smoky Grulla', { E_Extension: 'E/e', A_Agouti: 'a/a', Cr_Cream: 'n/Cr', D_Dun: 'D/nd1' }, 'Smoky Grulla'],
-  ['Perlino (foal of two carriers)', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Perlino'],
-  ['Cremello (foal of two carriers)', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Cremello'],
+  ['Perlino (two Creams)', { E_Extension: 'E/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Perlino'],
+  ['Cremello (two Creams)', { E_Extension: 'e/e', A_Agouti: 'A/a', Cr_Cream: 'Cr/Cr' }, 'Cremello'],
 ];
 
 describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
   let profile;
   let breedName;
   let offList = 0;
-  let twoCopyFounders = 0;
   const genotypeCounts = {};
   const nameCounts = new Map();
   const pairCounts = new Map();
@@ -314,9 +323,6 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
       for (const key of ['Cr_Cream', 'W_DominantWhite', 'D_Dun', 'Rn_Roan']) {
         const tag = `${key}:${genotype[key]}`;
         genotypeCounts[tag] = (genotypeCounts[tag] ?? 0) + 1;
-      }
-      if (genotype.Cr_Cream === 'Cr/Cr' || genotype.W_DominantWhite === 'W20/W20') {
-        twoCopyFounders++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       nameCounts.set(phenotype.colorName, (nameCounts.get(phenotype.colorName) ?? 0) + 1);
@@ -362,14 +368,13 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
   it('reads its own seed file: the parsed breed name is exactly Vyatka horse, and only listed genotypes roll', () => {
     expect(breedName).toBe('Vyatka horse');
     expect(offList).toBe(0);
-    expect(twoCopyFounders).toBe(0);
   });
 
-  it('stores the one-copy Cream and W20 rolls, the D/D step and the Roan step, and leaves the other weights as they were', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+  it('stores the Cream and W20 rolls of one copy and two, the D/D step and the Roan step, and leaves the other weights as they were', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/D', 'D/nd1', 'D/nd2', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.alleleWeights.D_Dun).toEqual({
       'D/D': 0.05,
@@ -480,7 +485,7 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
   it('rolls only the named coats and every one of them occurs', () => {
     const known = new Set(Object.keys(nameTargets));
     expect([...nameCounts.keys()].filter(name => !known.has(name))).toEqual([]);
-    for (const name of known) {
+    for (const name of [...known].filter(one => !mayBeMissing.includes(one))) {
       expect([name, (nameCounts.get(name) ?? 0) > 0]).toEqual([name, true]);
     }
   });
@@ -547,7 +552,7 @@ describe('Vyatka horse coat colors (Equoria-dqf5d)', () => {
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
-  it.each(neverRollNames)('never rolls %s as a founder (no gene for it in this profile, or foal-only)', name => {
+  it.each(neverRollNames)('never rolls %s as a founder (no gene for it in this profile)', name => {
     expect([name, nameCounts.has(name)]).toEqual([name, false]);
   });
 

@@ -72,6 +72,10 @@
  * line above that says otherwise.
  * Sample size: Leopard is now 25.85% of the whole stream, and 0.15 points at 4 sampling deviations needs
  * 1,363,042 rolls for that, so the stream has 1,400,000 (was 1,050,000). No tolerance changed.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './ponyOfTheAmericasCoatShares.mjs';
@@ -91,7 +95,7 @@ describeBreedCoats({
         A_Agouti: { 'a/a': 0.25, 'A/a': 0.25, 'At/a': 0.25, 'A+/a': 0.25 },
         G_Gray: { 'g/g': 1 },
         LP_LeopardComplex: { 'lp/lp': 1 },
-        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+        Cr_Cream: { 'n/n': 0.4, 'n/Cr': 0.4, 'Cr/Cr': 0.2 },
         D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
         Z_Silver: { 'n/n': 0.5, 'Z/n': 0.5 },
       },
