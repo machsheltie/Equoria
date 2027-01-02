@@ -23,6 +23,7 @@
 
 import { useMutation, useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { isBeingRead, readAgain } from './api/readAgain';
 
 /* ============================================================================
  * RAW BACKEND SHAPES (post `{ success, data }` unwrap)
@@ -228,7 +229,10 @@ export function useMarkTraitsSeen(horseId: number) {
   return useMutation<void, Error, void>({
     mutationFn: () => horseTraitsApi.markTraitsSeen(horseId),
     onSuccess: () => {
-      queryClient.setQueryData<HorseTraitsView>(['horse', horseId, 'traits'], (view) =>
+      const traits = ['horse', horseId, 'traits'];
+      // A read under way may be older than this, and would bring the glow back (Equoria-h6imp).
+      if (isBeingRead(queryClient, traits)) readAgain(queryClient, traits);
+      queryClient.setQueryData<HorseTraitsView>(traits, (view) =>
         view
           ? {
               ...view,
