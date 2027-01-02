@@ -3,8 +3,9 @@
  *
  * One click acts; nothing asks "are you sure". The pressed button is busy until the server
  * answers and keeps the focus meanwhile (Equoria-r4j5y). A keyboard player is never dropped at the
- * top of the page: a button that fails keeps the focus, one that is no longer offered hands it to
- * `fallback`, and after an answer the keyboard goes to the first new button.
+ * top of the page: a button that fails keeps the focus, and one that is no longer offered hands it
+ * to `fallback`. After an answer the focus never goes on to another button, where a second Enter
+ * would act again: the friend line or the register moves it somewhere that does nothing.
  */
 
 import { useEffect, useRef } from 'react';
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useFriendAction } from '@/hooks/api/useFriends';
 import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import type { FriendAction } from '@/lib/api/friends';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { finalRefusals, refusalWords } from './friendWords';
 
 const buttons: Record<
@@ -41,13 +43,8 @@ const settleMs = 400;
 const explainingRefusals = new Set(['friendRequestGone', 'friendAlready']);
 
 /** True when focus is on nothing, as after a focused button was disabled or taken away. */
-export const focusIsLoose = () =>
+const focusIsLoose = () =>
   document.activeElement === null || document.activeElement === document.body;
-
-/** A held Enter must not go on to press the button the focus moves to. */
-const ignoreHeldKey = (event: React.KeyboardEvent) => {
-  if (event.repeat) event.preventDefault();
-};
 
 export interface FriendActionsProps {
   username: string;
@@ -68,20 +65,15 @@ export function FriendActions({
   onRefused,
   fallback,
 }: FriendActionsProps) {
-  const pressed = useRef<{
-    button: HTMLButtonElement;
-    offer: FriendAction;
-    byKeyboard: boolean;
-  } | null>(null);
+  const pressed = useRef<HTMLButtonElement | null>(null);
   /** No mouse or finger has touched the page since the press. */
   const stillHere = useRef(false);
   useForgetOnPointerDown(stillHere);
-  const group = useRef<HTMLDivElement>(null);
   const action = useFriendAction(username, (done) => {
     changedAt.current = performance.now();
     onDone(done);
   });
-  const { error, isPending, isSuccess, variables, reset } = action;
+  const { error, isPending, variables, reset } = action;
   const offered = offers.join(' ');
   /** The buttons that an explaining refusal is now shown under. */
   const explainedUnder = useRef<string | null>(null);
@@ -102,7 +94,7 @@ export function FriendActions({
 
   useEffect(() => {
     if (!error || !pressed.current) return;
-    const { button } = pressed.current;
+    const button = pressed.current;
     pressed.current = null;
     // A button still on the page kept the focus while it was busy.
     if (!button.isConnected && stillHere.current && focusIsLoose()) {
@@ -110,21 +102,9 @@ export function FriendActions({
     }
   }, [error, fallback]);
 
-  // The answer took the pressed button away: a keyboard player goes on to the first new one.
-  useEffect(() => {
-    const press = pressed.current;
-    if (!press || isPending || !isSuccess || offered.split(' ').includes(press.offer)) return;
-    pressed.current = null;
-    if (!press.byKeyboard || !stillHere.current) return;
-    const at = document.activeElement;
-    if (focusIsLoose() || at === press.button || at === fallback.current) {
-      (group.current?.querySelector('button') ?? fallback.current)?.focus({ preventScroll: true });
-    }
-  }, [isPending, isSuccess, offered, fallback]);
-
-  const press = (offer: FriendAction, button: HTMLButtonElement, byKeyboard: boolean) => {
+  const press = (offer: FriendAction, button: HTMLButtonElement) => {
     if (performance.now() - changedAt.current < settleMs) return;
-    pressed.current = { button, offer, byKeyboard };
+    pressed.current = button;
     stillHere.current = true;
     explainedUnder.current = null;
     action.mutate(offer, { onError: (refused) => refused.code && onRefused?.() });
@@ -140,7 +120,7 @@ export function FriendActions({
   return (
     <>
       {!spent && (
-        <div ref={group} className="friend-actions">
+        <div className="friend-actions">
           {offers.map((offer) => (
             <Button
               key={offer}
@@ -151,8 +131,8 @@ export function FriendActions({
               pending={isPending && variables === offer}
               keepFocusWhilePending
               aria-label={buttons[offer].name?.(username)}
-              onClick={(event) => press(offer, event.currentTarget, event.detail === 0)}
-              onKeyDown={ignoreHeldKey}
+              onClick={(event) => press(offer, event.currentTarget)}
+              onKeyDown={ignoreHeldEnter}
             >
               {buttons[offer].label}
             </Button>

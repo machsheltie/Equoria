@@ -10,7 +10,8 @@
  * instead of the button.
  *
  * A keyboard player keeps their place: Send report keeps the focus while it sends and after a
- * refusal, and the "Reported" line takes it after a send (Equoria-r4j5y).
+ * refusal, and the "Reported" line takes it after a send. An Enter held down sends once
+ * (Equoria-r4j5y).
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { forumReportReasons, type ForumReportReason } from '@/lib/api/forum';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { reportReasonLabels } from '@/components/forum/forumModeration';
 import '@/styles/forumReport.css';
 
@@ -110,6 +112,8 @@ export function ReportForm({ what, reported, sending, onSend }: ReportFormProps)
               value={choice}
               checked={reason === choice}
               onChange={() => setReason(choice)}
+              // Enter on a reason sends the form too.
+              onKeyDown={ignoreHeldEnter}
             />
             <span>{reportReasonLabels[choice]}</span>
           </label>
@@ -138,6 +142,7 @@ export function ReportForm({ what, reported, sending, onSend }: ReportFormProps)
           onClick={(event) => {
             sentByKeyboard.current = event.detail === 0;
           }}
+          onKeyDown={ignoreHeldEnter}
         >
           Send report
         </Button>
