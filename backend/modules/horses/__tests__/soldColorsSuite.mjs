@@ -264,8 +264,8 @@ const genesNotAsked = (genotype, asked) =>
 /**
  * Asks this way in for a horse of each [color name, genes that make it] and gives what did not come: [name, what came or
  * why it can not]. The saved horse must have the genes asked for, read from the ask and not from the generator, and the very
- * genes that were drawn. A horse asked for with two splash genes must also show them, and one with two W20 copies its white body. `onHorse` gets the color name and the
- * saved horse.
+ * genes that were drawn. A horse asked for with two splash genes must also show them, and one with two W20 copies its white
+ * body. `onHorse` gets the color name and the saved horse.
  */
 export async function colorsNotSold(way, breed, before, colors, onHorse = () => {}) {
   const profile = breed.breedGeneticProfile;
@@ -306,7 +306,7 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
     } else if (genesOf(horse.colorGenotype) !== genesOf(drawn)) {
       missing.push([colorName, 'other genes than the ones drawn']);
     } else if (
-      genes.SW_SplashWhite === 'SW1/SW1' &&
+      ['SW1/SW1', 'SW2/SW2'].includes(genes.SW_SplashWhite) &&
       visibleWhitePattern(horse) !== 'Splash White'
     ) {
       missing.push([colorName, `two splash genes show as ${visibleWhitePattern(horse)}`]);

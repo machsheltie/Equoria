@@ -23,8 +23,8 @@
  *
  * Part four (Equoria-dklvd.4; owner ruling chat-1230-no-foal-only-colors, 2026-12-30, which authorises the change) is
  * whitePatternPartFour: a breed of part one that also sells two copies of W20. Old contract: 1 founder in 200 carries W20, in one
- * copy. New contract: still 1 in 200, and a fifth of those have two. Equoria-dklvd.1 (same ruling) adds 18 more breeds of part
- * one, so only the Menorquín horse keeps the old contract. Four of the 18 got Splash White 1 in part three; they sell its two
+ * copy. New contract: still 1 in 200, and a fifth of those have two. Equoria-dklvd.1 (same ruling) adds the other 19 breeds of
+ * part one, the Menorquín horse in its last landing, so none keeps the old contract. Four of the 18 got Splash White 1 in part three; they sell its two
  * copies now as well, at the same shares.
  */
 const dominantWhite = 'W_DominantWhite';
@@ -199,6 +199,7 @@ export const whitePatternPartFour = {
   Kustanai: twoW20,
   'Kyrgyz Horse': twoW20,
   Lusitano: twoW20,
+  'Menorquín horse': twoW20,
   'New Altai': twoW20,
   Oldenburger: {
     [dominantWhite]: {

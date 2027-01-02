@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
+import { doubleW20InTheOthers } from './doubleW20InTheOthers.mjs';
 
 const oneCream = ['n/n', 'n/Cr'];
 const twoCreams = ['n/n', 'n/Cr', 'Cr/Cr'];
@@ -454,6 +455,7 @@ const landings = [
   ['20270103160000_percheron_and_nivernais_colors', 2, percheronAndNivernais, {}, movedMeans],
   ['20270103180000_double_pearls_and_leopards', 16, doublePearlsAndLeopards],
   ['20270103190000_double_w20', 18, doubleW20],
+  ['20270103195000_double_w20_in_the_other_breeds', 19, doubleW20InTheOthers],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
