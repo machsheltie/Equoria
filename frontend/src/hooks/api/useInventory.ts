@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tansta
 import { inventoryApi, EquippableResponse } from '@/lib/api-client';
 import { horseQueryKeys } from '@/hooks/api/useHorses';
 import { isLastAnswer, pressed, type Press } from './crossingChanges';
-import { isBeingRead, readAgain } from './readAgain';
+import { readAgain } from './readAgain';
 
 /** Stale for 60 s — items change only when user equips/unequips */
 const staleTime = 60_000;
@@ -76,6 +76,19 @@ function putBack(queryClient: QueryClient, inventoryItemId: string, context?: Ta
   }
 }
 
+/**
+ * Reads every horse held again: the Tack tab shows what a horse wears from its own read,
+ * and tack put on can come off another horse, even after a lost answer (Equoria-3ojam).
+ * A read under way may be older than the change, so it is replaced.
+ */
+function readHorsesAgain(queryClient: QueryClient) {
+  const held = queryClient.getQueryCache().findAll({
+    queryKey: ['horses'],
+    predicate: ({ queryKey }) => queryKey.length === 2,
+  });
+  for (const { queryKey } of held) readAgain(queryClient, queryKey);
+}
+
 /** Reads the lists after the last answer; one read before it would undo a waiting change. */
 function readEquippable(queryClient: QueryClient, error: unknown, context?: TackContext) {
   if (context && !isLastAnswer(context.press, error)) return;
@@ -109,15 +122,17 @@ export function useEquipItem() {
       putBack(queryClient, inventoryItemId, context);
     },
     onSettled: (_data, error, variables, context) => {
-      // A read of the horse under way may be older than the tack put on (Equoria-kf1bx).
-      const horse = horseQueryKeys.detail(variables.horseId);
-      if (isBeingRead(queryClient, horse)) readAgain(queryClient, horse);
+      readHorsesAgain(queryClient);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       readEquippable(queryClient, error, context);
       // Equoria-bvddn.33: the real horse-detail cache key is ['horses', id]
       // (horseQueryKeys.detail) — ['horse', horseId] (singular) matches no
       // cached query, so equipping tack never refreshed the horse detail page.
-      queryClient.invalidateQueries({ queryKey: horse });
+      // The read above is already on its way: this only marks the horse stale.
+      queryClient.invalidateQueries({
+        queryKey: horseQueryKeys.detail(variables.horseId),
+        refetchType: 'none',
+      });
     },
   });
 }
@@ -150,6 +165,7 @@ export function useUnequipItem() {
       putBack(queryClient, inventoryItemId, context);
     },
     onSettled: (_data, error, _variables, context) => {
+      readHorsesAgain(queryClient);
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       readEquippable(queryClient, error, context);
     },
