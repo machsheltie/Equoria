@@ -13,15 +13,18 @@
 
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Crown, Vote, BarChart3, Trophy, ArrowRightLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import EmptyState from '@/components/ui/EmptyState';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { useClubs, useMyClubs } from '@/hooks/api/useClubs';
+import { clubParadeKey, useClubs, useMyClubs } from '@/hooks/api/useClubs';
+import { forgetRefusal } from '@/hooks/api/useUnseenSuccess';
 import { ClubsMore } from './ClubsMore';
 import type { ClubMembership } from '@/lib/api-client';
+import type { ClubParadeInput } from '@/lib/api/clubs';
 import { clubIcon } from './constants';
 import { noPresidentYet } from './clubMessages';
 import { ClubElectionsSection } from './ClubElectionsSection';
@@ -52,6 +55,19 @@ export const MyClubTab: React.FC = () => {
   // The club whose Parade form is open (president only).
   const [paradeClubId, setParadeClubId] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+
+  /** Opens that club's Parade form, or shuts it if it is the open one. */
+  const toggleParade = (clubId: number) => {
+    // The form being put away takes the refusal it showed with it (Equoria-6ntwu).
+    if (paradeClubId !== null)
+      forgetRefusal<ClubParadeInput>(
+        queryClient,
+        clubParadeKey,
+        (sent) => sent.clubId === paradeClubId
+      );
+    setParadeClubId(paradeClubId === clubId ? null : clubId);
+  };
 
   // Gather all clubIds the user is in
   const myClubIds = new Set(myMemberships.map((m) => m.club.id));
@@ -95,7 +111,7 @@ export const MyClubTab: React.FC = () => {
                       variant="secondary"
                       size="sm"
                       className="my-club-president-action my-club-parade-action"
-                      onClick={() => setParadeClubId(paradeClubId === m.club.id ? null : m.club.id)}
+                      onClick={() => toggleParade(m.club.id)}
                       aria-expanded={paradeClubId === m.club.id}
                       data-testid={`club-parade-toggle-${m.club.id}`}
                     >

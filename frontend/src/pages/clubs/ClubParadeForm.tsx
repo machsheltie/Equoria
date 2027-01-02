@@ -26,7 +26,7 @@ import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { showNameMaxLength } from '@/constants/showTextLimits';
 import { clubParadeKey, isOpeningClubParade, useCreateClubParade } from '@/hooks/api/useClubs';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
-import { useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
+import { useUnseenRefusal, useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
 import type { ClubMembership } from '@/lib/api-client';
 import type { ClubParadeInput } from '@/lib/api/clubs';
 
@@ -63,6 +63,11 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const { unseen, isUnseen, markSeen } = useUnseenSuccess<ClubParadeInput>(clubParadeKey, (sent) =>
     sent.clubId === membership.club.id ? sent.name : null
   );
+  // Equoria-6ntwu: from the cache, so a refusal that found no form is said in the next one.
+  const { refusal, forget } = useUnseenRefusal<ClubParadeInput>(
+    clubParadeKey,
+    (sent) => sent.clubId === membership.club.id
+  );
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [entryFee, setEntryFee] = useState<number | string>(0);
@@ -74,6 +79,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const submit = () => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (!ready || isOpeningClubParade(queryClient, membership.club.id) || isUnseen(name)) return;
+    forget();
     createParade.mutate(
       {
         clubId: membership.club.id,
@@ -150,10 +156,8 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           <strong>{parade.name}</strong> is open.
         </p>
       ))}
-      {createParade.isError && (
-        <InlineError
-          message={actionMessageFor(createParade.error, paradeRefused, paradeRefusedByCode)}
-        />
+      {refusal && (
+        <InlineError message={actionMessageFor(refusal, paradeRefused, paradeRefusedByCode)} />
       )}
       <div className="flex gap-3 justify-end">
         <Button
@@ -163,6 +167,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           onClick={() => {
             createParade.reset();
             markSeen();
+            forget();
             onClose();
           }}
         >

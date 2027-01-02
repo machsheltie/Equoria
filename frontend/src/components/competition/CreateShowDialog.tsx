@@ -32,7 +32,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useDisciplines } from '@/hooks/api/useCompetitions';
 import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 import { showHostingKeys, useCreateShow, useShowHosting } from '@/hooks/api/useShowHosting';
-import { useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
+import { useUnseenRefusal, useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
 import type { CreateShowInput } from '@/lib/api/showsApi';
 import { formatDate } from '@/lib/formatDate';
 import {
@@ -73,6 +73,8 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
     showHostingKeys.create(),
     (sent) => sent.name
   );
+  // Equoria-6ntwu: from the cache, so a refusal that found no window is said in the next one.
+  const { refusal, forget } = useUnseenRefusal(showHostingKeys.create());
 
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
@@ -89,14 +91,20 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
   const weekIsFull =
     hosting.data !== undefined && hosting.data.hostedThisWeek >= hosting.data.weeklyLimit;
   const judgedOn = useMemo(() => formatDate(new Date(Date.now() + msPerWeek)), []);
-  const submitError = createShow.isError
-    ? actionMessageFor(createShow.error, createShowRefused, createShowRefusalCodes)
+  const refusalLine = refusal
+    ? actionMessageFor(refusal, createShowRefused, createShowRefusalCodes)
     : undefined;
+  // A full week says that line itself, once.
+  const submitError =
+    weekIsFull && refusalLine === createShowRefusalCodes.weeklyShowLimitReached
+      ? undefined
+      : refusalLine;
 
   const host = () => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (queryClient.isMutating({ mutationKey: showHostingKeys.create() }) > 0 || isUnseen(name))
       return;
+    forget();
     const next: FieldErrors = {};
     if (name.trim().length < 2) next.name = 'Give your show a name of at least two characters.';
     if (discipline === '') next.discipline = 'Choose a discipline.';
@@ -118,6 +126,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
   const close = () => {
     if (sending) return;
     markSeen();
+    forget();
     onOpenChange(false);
   };
 

@@ -6,6 +6,9 @@
  * mutation cache holds that answer: a payment is taken out of it once a player has seen it.
  * The mutation needs `gcTime: Infinity`, or the cache forgets it five minutes after the form
  * was left.
+ *
+ * A refusal or a lost answer is heard the same way (Equoria-6ntwu): the next form opened reads
+ * it from the cache, and it is taken out on the next press or when the form is closed.
  */
 
 import { useQueryClient, type MutationKey, type QueryClient } from '@tanstack/react-query';
@@ -49,5 +52,45 @@ export function useUnseenSuccess<Sent>(
         )
         .forEach((mutation) => cache.remove(mutation));
     },
+  };
+}
+
+/** Forgets this form's failed payments: the player has pressed again, or closed the form. */
+export function forgetRefusal<Sent>(
+  client: QueryClient,
+  mutationKey: MutationKey,
+  isMine: (sent: Sent) => boolean = () => true
+) {
+  const cache = client.getMutationCache();
+  cache
+    .findAll({ mutationKey, status: 'error' })
+    .filter(({ state }) => isMine(state.variables as Sent))
+    .forEach((mutation) => cache.remove(mutation));
+}
+
+/**
+ * Why this form's newest payment failed, whichever form sent it, or null. A newer payment,
+ * running or made, hides an older refusal.
+ */
+export function useUnseenRefusal<Sent>(
+  mutationKey: MutationKey,
+  isMine: (sent: Sent) => boolean = () => true
+) {
+  const queryClient = useQueryClient();
+
+  const newestFailed = (client: QueryClient) => {
+    const mine = client
+      .getMutationCache()
+      .findAll({ mutationKey })
+      .filter(({ state }) => isMine(state.variables as Sent));
+    const newest = mine[mine.length - 1];
+    return newest?.state.status === 'error' ? newest : undefined;
+  };
+  // Drawn again when another payment is the failed one, or none is.
+  useMutationCacheNow((client) => String(newestFailed(client)?.mutationId ?? ''));
+
+  return {
+    refusal: newestFailed(queryClient)?.state.error ?? null,
+    forget: () => forgetRefusal(queryClient, mutationKey, isMine),
   };
 }
