@@ -15,7 +15,7 @@
  * the Notifications switches are removed — nothing ever read them.
  *
  * Equoria-ocn9 (2026-04-23): Account section is no longer a façade.
- * - Inputs are controlled and seeded from useAuth().user.
+ * - The username box is controlled: it shows useAuth().user until the player types.
  * - Save Changes calls useUpdateProfile() (PUT /api/v1/auth/profile).
  * - Update Password reveals an inline form and calls useChangePassword()
  *   (POST /api/v1/auth/change-password). On success the server invalidates all
@@ -31,7 +31,7 @@
  * Behavior is unchanged.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import '@/styles/settings.css';
 import { ChevronRight, Settings } from 'lucide-react';
 import { useSearchParams } from 'react-router';
@@ -75,38 +75,18 @@ const SettingsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { soundEnabled, setSoundEnabled, playSound } = useSound();
 
-  // -------- Account form state (controlled, seeded from user) --------
+  // -------- Account form state (controlled) --------
   // Equoria-6p398.11 (Finding 9): `email` is gone from this form. The address is
   // the account's recovery identity and moves only through the staged
   // request/confirm flow (Finding 5) — `PUT /auth/profile` answers a changed
   // address with 403, so the old field could no longer succeed. The replacement
   // surface is `pages/settings/RecoveryAddressSection`, which owns its own state.
-  const [username, setUsername] = useState<string>(user?.username ?? '');
+  // Equoria-er5ce: only what the player typed is held (null: nothing), so the box
+  // shows the profile whenever it arrives or changes.
+  const [typedUsername, setTypedUsername] = useState<string | null>(null);
+  const username = typedUsername ?? user?.username ?? '';
   const [emailLoginCodeTarget, setEmailLoginCodeTarget] = useState<boolean | null>(null);
   const [emailLoginCodeSuccess, setEmailLoginCodeSuccess] = useState<string | null>(null);
-
-  // Equoria-ocn9 review fix: re-sync the local form state from the server
-  // ONLY when the local state still matches the value we last seeded.
-  // Tracking the last-seeded value (not just "non-empty") fixes two bugs
-  // the original `prev === ''` check produced:
-  //   1. Clearing a field intentionally would be undone on the next user
-  //      object refetch (focus refetch is common with React Query).
-  //   2. After a save, server-side normalization (trim/lowercase) was
-  //      never reflected back into the form, so subsequent saves
-  //      re-submitted the user's un-normalized text indefinitely.
-  // With this pattern: the form is always in sync with the server until
-  // the user starts typing; once they type, the form holds their input
-  // until they save (or until the user switches identity entirely).
-  const lastSeededRef = useRef<{ username: string }>({
-    username: user?.username ?? '',
-  });
-  useEffect(() => {
-    if (!user) return;
-    setUsername((prev) => (prev === lastSeededRef.current.username ? (user.username ?? '') : prev));
-    lastSeededRef.current = {
-      username: user.username ?? '',
-    };
-  }, [user]);
 
   // Owner ruling q173 (no pop-ups): with nothing changed, Save Changes is
   // disabled rather than answering with a "No changes to save" message.
@@ -114,11 +94,19 @@ const SettingsPage: React.FC = () => {
 
   const handleSaveAccount = () => {
     if (!user || accountUnchanged) return;
-    // Success is the page itself: the saved username stays in the field and the
-    // button goes back to disabled. A refusal is shown at Save Changes by
+    // Success is the page itself: the saved username shows in the field, as the
+    // server kept it, and the button goes back to disabled. A refusal is shown at
+    // Save Changes by
     // AccountSection (owner ruling 2026-10-28, q161), never the server's own
     // message.
-    updateProfile.mutate({ username: username.trim() });
+    const sent = username;
+    updateProfile.mutate(
+      { username: sent.trim() },
+      {
+        // Text changed during the save is the player's own and stays.
+        onSuccess: () => setTypedUsername((now) => (now === sent ? null : now)),
+      }
+    );
   };
 
   const handleEmailLoginCodeChange = (enabled: boolean) => {
@@ -267,7 +255,7 @@ const SettingsPage: React.FC = () => {
             {activeSection === 'account' && (
               <AccountSection
                 username={username}
-                onUsernameChange={setUsername}
+                onUsernameChange={setTypedUsername}
                 onSaveAccount={handleSaveAccount}
                 isSavingAccount={updateProfile.isPending}
                 saveAccountDisabled={accountUnchanged}
