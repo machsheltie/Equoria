@@ -122,3 +122,27 @@ describe('ParadeEntryDialog: the Active barn (BF-03)', () => {
     expect(screen.queryByText(/Your Active barn/)).not.toBeInTheDocument();
   });
 });
+
+describe('ParadeEntryDialog lettering (Equoria-3yjf3)', () => {
+  it('sets the window title as an ordinary dialog title, not a ceremonial one', async () => {
+    stubReads([horse(7, 'Starlight', true)]);
+    renderDialog();
+    await screen.findByTestId('parade-horse-7');
+    const title = screen.getByRole('heading', { level: 2 });
+
+    expect(title).toHaveAttribute('data-title-variant', 'functional');
+    expect(title).not.toHaveClass('type-ceremonial-title');
+  });
+
+  it('sets a horse name in the choice list in everyday lettering', async () => {
+    stubReads([horse(7, 'Starlight', true)]);
+    renderDialog();
+    const row = await screen.findByTestId('parade-horse-7');
+
+    expect(within(row).getByText('Starlight')).toHaveClass('parade-entry__horse-name');
+    const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const css = readFileSync(path.join(srcDir, 'styles/paradeProgram.css'), 'utf8');
+    const rule = /^\.parade-entry__horse-name \{([^}]*)\}/m.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/font-family: var\(--font-body\);/);
+  });
+});

@@ -145,3 +145,13 @@ describe('TrainersPage words (Equoria-mn7ld)', () => {
     expect(document.body.textContent).not.toMatch(/visibility, not quality|secretly/i);
   });
 });
+
+describe('TrainersPage title (Equoria-3yjf3)', () => {
+  it('is set in the announcer lettering of a place in the game world', async () => {
+    server.use(...trainerHandlers());
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Trainer Academy' });
+
+    expect(title).toHaveClass('type-announcer-title');
+  });
+});

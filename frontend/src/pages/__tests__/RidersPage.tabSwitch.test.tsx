@@ -69,3 +69,12 @@ describe('RidersPage — manage/hire tabs + cross-tab jump (Equoria-o5hub.30)', 
     });
   });
 });
+
+describe('RidersPage title (Equoria-3yjf3)', () => {
+  it('is set in the announcer lettering of a place in the game world', async () => {
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Rider Hall' });
+
+    expect(title).toHaveClass('type-announcer-title');
+  });
+});

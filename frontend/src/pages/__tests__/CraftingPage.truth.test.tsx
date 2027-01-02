@@ -111,3 +111,13 @@ describe('CraftingPage tells the truth (Equoria-2enlz)', () => {
     expect(screen.queryByRole('button', { name: /confirm/i })).not.toBeInTheDocument();
   });
 });
+
+describe('CraftingPage title (Equoria-3yjf3)', () => {
+  it('is set in the announcer lettering of a place in the game world', async () => {
+    stub(1000);
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Leathersmith Workshop' });
+
+    expect(title).toHaveClass('type-announcer-title');
+  });
+});

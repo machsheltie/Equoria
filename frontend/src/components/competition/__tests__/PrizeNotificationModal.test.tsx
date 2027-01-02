@@ -468,3 +468,27 @@ describe('PrizeNotificationModal', () => {
     });
   });
 });
+
+describe('PrizeNotificationModal title lettering (Equoria-3yjf3)', () => {
+  it('sets the "Congratulations!" title in the ceremonial lettering of a reward window', () => {
+    render(
+      <PrizeNotificationModal
+        isOpen
+        onClose={() => {}}
+        autoDismiss={false}
+        prizeData={{
+          horseName: 'Thunder Bolt',
+          competitionName: 'Spring Grand Prix',
+          discipline: 'Show Jumping',
+          date: '2026-04-15',
+          placement: 1,
+          prizeMoney: 5000,
+        }}
+      />
+    );
+    const title = screen.getByTestId('congratulations-heading');
+
+    expect(title).toHaveClass('type-ceremonial-title');
+    expect(title).not.toHaveClass('font-bold');
+  });
+});
