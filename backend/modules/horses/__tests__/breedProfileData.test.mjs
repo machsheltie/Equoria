@@ -138,8 +138,11 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // evidence), so the SW1 list goes 22 -> 21 by owner ruling.
   // White patterns, part three (Equoria-bbxnj, Q-DESK-969 A / Q-DESK-665 A, 2026-12-29): a lab study typed SW1 in four more
   // breeds whose registries do not bar it, so the SW1 list goes 21 -> 25 by owner ruling.
-  it('25 breeds admit SW1/n and 6 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(25);
+  // Three more breeds (Equoria-4819t, Q-DESK-969 A / Q-DESK-665 A, 2027-01-01): a lab study typed SW1 in them and no rule of
+  // their grading bars it, so the SW1 list goes 25 -> 28 by owner ruling.
+  it('28 breeds admit SW1/n and 6 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(28);
+    expect(splashCarriers('SW1')).toEqual(expect.arrayContaining(['Adaev', 'Kazakh Horse', 'Kustanai']));
     expect(splashCarriers('SW1')).toEqual(
       expect.arrayContaining(['American Miniature Horse', 'Dutch Warmblood', 'Gypsy horse', 'Oldenburger']),
     );

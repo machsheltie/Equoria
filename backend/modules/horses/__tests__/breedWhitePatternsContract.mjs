@@ -4,7 +4,8 @@
  * Written out here, never read from the seed files under test. Used by breedWhitePatternsCoatColors.test.mjs and
  * breedWhitePatterns.integration.test.mjs.
  *
- * Old contract: `before`. New contract: `after`. One copy only in a founder; foals may have two.
+ * Old contract: `before`. New contract: `after`. One copy only in a founder; foals may have two. The splash breeds at the end
+ * are the exception: chat-1230-no-foal-only-colors sells their two-copy pair too.
  *
  * Part two (Equoria-5faem; Q-DESK-681 A) is whitePatternPartTwo below. One breed is in both parts: the first migration
  * leaves it at the `after` of part one, and its seed file now holds the `after` of part two (whitePatternSeedState).
@@ -16,6 +17,9 @@
  * on 1 in 200 founders, from one unnamed horse in a study. New contract: no Arabian has it, until a named, registered one is
  * found, and part three itself no longer gives it (Codex bbxnj-r1, round 2: between two migrations the old server could sell
  * such a horse). A later migration takes it out where the first version of part three has run.
+ *
+ * Splash White 1 in three more breeds (Equoria-4819t; Q-DESK-969 A, chat-1230-no-foal-only-colors) is whitePatternSplashBreeds:
+ * 1 founder in 200 carries it, and a fifth of those have two copies. All three are in part one too, for another gene.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -123,10 +127,26 @@ export const whitePatternPartThree = {
   },
 };
 
+export const whitePatternSplashBreeds = Object.fromEntries(
+  ['Adaev', 'Kazakh Horse', 'Kustanai'].map(breed => [
+    breed,
+    {
+      SW_SplashWhite: {
+        before: noSplash,
+        after: {
+          pairs: ['n/n', 'SW1/n', 'SW1/SW1'],
+          weights: { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 },
+        },
+      },
+    },
+  ]),
+);
+
 /** What a part one breed holds for one of its genes after parts one and two, where 20261228210000 checks it. */
 export const whitePatternCheckedState = (breed, locus) =>
   (whitePatternPartTwo[breed]?.[locus] ?? whitePatternContract[breed][locus]).after;
 
 /** What the seed file of a breed of any part holds today for one of its genes: the newest ruling. */
 export const whitePatternSeedState = (breed, locus) =>
-  whitePatternPartThree[breed]?.[locus]?.after ?? whitePatternCheckedState(breed, locus);
+  (whitePatternSplashBreeds[breed]?.[locus] ?? whitePatternPartThree[breed]?.[locus])?.after ??
+  whitePatternCheckedState(breed, locus);

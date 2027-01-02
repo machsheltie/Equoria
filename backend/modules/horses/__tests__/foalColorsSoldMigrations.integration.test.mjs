@@ -219,6 +219,15 @@ const ardennaisGreyStepOne = {
     }),
   },
 };
+// Equoria-4819t (Q-DESK-969 A, chat-1230-no-foal-only-colors): a new gene, sold in one copy and in two from the start.
+const splashInThreeBreeds = Object.fromEntries(
+  ['Adaev', 'Kazakh Horse', 'Kustanai'].map(breed => [
+    breed,
+    {
+      SW_SplashWhite: gene(['n/n'], { 'n/n': 1 }, splashPairs, { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 }),
+    },
+  ]),
+);
 
 /** Migration directory, how many breeds it changes, and what it changes. */
 const landings = [
@@ -227,6 +236,7 @@ const landings = [
   ['20261231170000_rare_base_colors', 9, rareBaseColors],
   ['20261231180000_double_creams_part_three', 38, doubleCreamsPartThree],
   ['20270103130000_ardennais_grey_step_one', 1, ardennaisGreyStepOne],
+  ['20270103140000_breed_white_patterns_three_more', 3, splashInThreeBreeds],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));

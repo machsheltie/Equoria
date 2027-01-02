@@ -77,6 +77,9 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Splash White 1 (Equoria-4819t, Q-DESK-969 A): 1 founder in 200 carries it. It is a pattern on top of the coat and changes no
+ * coat name, so no share here moves. breedWhitePatternsSplashBreeds.test.mjs checks the gene.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

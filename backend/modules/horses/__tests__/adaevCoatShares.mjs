@@ -33,8 +33,13 @@ export const expected = {
     // W20/w on 1 in 200 founders; it only adds white to the markings, so no coat share below moves.
     ['W_DominantWhite w/w', 99.5],
     ['W_DominantWhite W20/w', 0.5],
+    // Equoria-4819t (Q-DESK-969 A, chat-1230-no-foal-only-colors; they authorise changing this list). Old contract: n/n only,
+    // and no pattern. New contract: splash on 1 in 200 founders, a fifth of them with two copies; no coat share below moves.
+    ['SW_SplashWhite n/n', 99.5],
+    ['SW_SplashWhite SW1/n', 0.4],
+    ['SW_SplashWhite SW1/SW1', 0.1],
   ],
-  flags: [],
+  flags: [['hasSplash', 0.5]],
   whole: [
     ['Bay Dun', 14.6211],
     ['Red Dun', 7.52115],
