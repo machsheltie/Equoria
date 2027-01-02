@@ -280,7 +280,9 @@ describe('a stud Save that changed nothing, while care at the farrier and the ve
       // Each of these replaces the read that is out, without dropping it for a sale action.
       await act(() => page.result.current.shoe.mutateAsync({ horseId: 5, serviceId: 'shoe' }));
       await waitFor(() => expect(asked).toBe(3));
-      await act(() => page.result.current.vet.mutateAsync({ horseId: 5, serviceId: 'check' }));
+      await act(() =>
+        page.result.current.vet.mutateAsync({ horseId: 5, serviceId: 'check', price: 100 })
+      );
       await waitFor(() => expect(asked).toBe(4));
       await settle();
       expect(page.result.current.standing.status).toBe('pending');
