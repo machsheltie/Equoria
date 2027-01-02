@@ -55,19 +55,27 @@ function ownedBy(staff) {
  * this transaction and then deletes the bell it leaves.
  *
  * `writerId`: the account the caller's reply will name as its author, locked
- * in the same pass, lowest id first (the order of lockTicketAccounts). Saving
+ * with the filer, lowest id first (the order of lockTicketAccounts). Saving
  * the reply holds that account, so a filer taken only afterwards would come
- * out of order: a deadlock with a time-back (Equoria-qtkfo).
+ * out of order: a deadlock with a time-back (Equoria-qtkfo). It is locked only
+ * as the save itself locks it, FOR KEY SHARE, so a payment on the writer's own
+ * account does not hold up the reply. A writer who is the filer is locked
+ * once, FOR SHARE.
  */
 async function filerStillStaff(tx, filedById, writerId = filedById) {
   if (filedById === null) {
     // An erased filer has no one to tell.
     return false;
   }
-  const rows = await tx.$queryRaw`
-    SELECT id, role FROM "User" WHERE id IN (${filedById}, ${writerId})
-    ORDER BY id COLLATE "C" FOR SHARE`;
-  const filer = rows.find(row => row.id === filedById);
+  let filer;
+  // One statement an account: a single one would lock both at one strength.
+  for (const id of [...new Set([filedById, writerId])].sort()) {
+    if (id === filedById) {
+      [filer] = await tx.$queryRaw`SELECT role FROM "User" WHERE id = ${id} FOR SHARE`;
+    } else {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR KEY SHARE`;
+    }
+  }
   return Boolean(filer) && hasCapability(filer.role, 'ticket.file');
 }
 
