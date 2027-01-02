@@ -9,7 +9,7 @@ import { studsApi, type StudChange } from '@/lib/api/studs';
 import { answerInTime, isAnswerLost } from '@/lib/http/answerInTime';
 import { standingOf } from '@/lib/utils/horseListing';
 import { currentPriceOf } from './useMarketplace';
-import { studKeys } from './useStuds';
+import { dropReadsUnderWay, studKeys } from './useStuds';
 
 export const saleListingKeys = {
   page: (page: number) => ['marketplace', 'my-listings', { page }] as const,
@@ -170,7 +170,7 @@ export function useChangeListing(horseId: number) {
     // After a refusal too: the listing is then not what the player was shown.
     onSettled: () => {
       // A first read asked before the change would bring the old listing back.
-      void client.cancelQueries({ queryKey: ['marketplace'] });
+      dropReadsUnderWay(client, horseId);
       for (const queryKey of [['marketplace'], ['horses'], studKeys.allRequests]) {
         void client.invalidateQueries({ queryKey });
       }

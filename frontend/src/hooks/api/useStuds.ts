@@ -12,6 +12,7 @@
 
 import { useLayoutEffect, useState } from 'react';
 import {
+  isCancelledError,
   useMutation,
   useQuery,
   useQueryClient,
@@ -53,11 +54,15 @@ export function isNotHersRead(query: { state: { status: string; error: unknown }
   );
 }
 
+/** How often the reads of each horse were dropped, for a read that must see an answer. */
+const drops = new Map<number, number>();
+
 /**
  * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
  * waits for a first read, asked before the answer, and asks nothing after it.
  */
 export function dropReadsUnderWay(qc: QueryClient, horseId: number) {
+  drops.set(horseId, (drops.get(horseId) ?? 0) + 1);
   void qc.cancelQueries({ queryKey: ['marketplace'] });
   void qc.cancelQueries({
     queryKey: ['horses', horseId],
@@ -140,7 +145,21 @@ export function useReadStanding(horseId: number) {
   return useMutation<{ studStatus?: string; studFee?: number } | undefined, ApiError, void>({
     mutationFn: async () => {
       const queryKey = ['horses', horseId];
-      await qc.refetchQueries({ queryKey, exact: true }, { throwOnError: true });
+      // The first time he is asked anew. A dropped read ends with what was held before it, so
+      // the one asked since is waited for (Equoria-pp9ea).
+      let cancelRefetch = true;
+      let dropsBefore: number | undefined;
+      do {
+        dropsBefore = drops.get(horseId);
+        try {
+          const read = { queryKey, exact: true };
+          await qc.refetchQueries(read, { throwOnError: true, cancelRefetch });
+        } catch (error) {
+          // The read that was waited for was dropped in its turn.
+          if (!isCancelledError(error)) throw error;
+        }
+        cancelRefetch = false;
+      } while (drops.get(horseId) !== dropsBefore);
       return qc.getQueryData(queryKey);
     },
   });

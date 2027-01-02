@@ -86,9 +86,9 @@ function pressRecord(
 
   const heldBy = (pointer: Pointer) =>
     presses.find((press) => press.pointer === pointer && !press.lifted);
-  const begin = (pointer: Pointer, event: UIEvent) => {
+  const begin = (pointer: Pointer, event: UIEvent, mayBeFinger: boolean) => {
     const before = heldBy(pointer);
-    const terms = hasRested(event.nativeEvent, pointer !== 'mouse') ? termsOf(event) : undefined;
+    const terms = hasRested(event.nativeEvent, mayBeFinger) ? termsOf(event) : undefined;
     presses = [...presses.filter((press) => press !== before), { pointer, terms }];
   };
 
@@ -97,10 +97,12 @@ function pressRecord(
     if (event.button !== 0) return;
     const isFinger = event.pointerType === 'touch' || event.pointerType === 'pen';
     const pointer = isFinger ? event.pointerId : 'mouse';
-    if (event.pointerType !== 'mouse') hasFingers = true;
+    // A device that does not say what it is can be a finger.
+    const mayBeFinger = event.pointerType !== 'mouse';
+    if (mayBeFinger) hasFingers = true;
     const now = { done: event.timeStamp, heard: performance.now() };
     presses = presses.filter((press) => canStillClick(press, now));
-    if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer, event);
+    if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer, event, mayBeFinger);
     else {
       const press = heldBy(pointer);
       // In the order of the lifts.
@@ -119,7 +121,7 @@ function pressRecord(
       // Safari on a Mac can leave the pointerdown out after a list was used. Where there are
       // fingers, a mousedown can be the late echo of one.
       onMouseDown: (event: MouseEvent) => {
-        if (event.button === 0 && !hasFingers) begin('mouse', event);
+        if (event.button === 0 && !hasFingers) begin('mouse', event, false);
       },
       onKeyDown: (event: KeyboardEvent) => {
         if (event.repeat && event.key === 'Enter') event.preventDefault();
