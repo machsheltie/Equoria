@@ -4,8 +4,9 @@
  * the HTTP boundary. jsdom leaves the focus on a disabled button, so each case
  * also requires that the busy button is not `disabled`.
  */
-import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -111,21 +112,96 @@ describe('the Vault', () => {
     line.release();
     await staysAfterRefusal(button);
   });
+
+  it('rests on the pay line when the pay status cannot be read either', async () => {
+    const line = held('bank/claim', refused);
+    const button = await open();
+    await pressAndInsist(button, line);
+    server.use(http.get(api('bank/claim-status'), refused));
+    line.release();
+    await screen.findByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(screen.getByText('We couldn’t check your pay.')).toHaveFocus();
+  });
+
+  it('stays busy after a refusal until the pay status is read again', async () => {
+    const line = held('bank/claim', refused);
+    const button = await open();
+    await pressAndInsist(button, line);
+    let answer = () => {};
+    const read = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.get(api('bank/claim-status'), async () => {
+        await read;
+        return ok({ canClaim: true, nextClaimDate: null, rewardAmount: 500 });
+      })
+    );
+    line.release();
+    await screen.findByRole('alert');
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    answer();
+    await staysAfterRefusal(button);
+  });
 });
 
 describe('the weekly reward', () => {
+  const reward = (week: { claimed?: boolean; claimOpen?: boolean } = {}) => (
+    <WeeklyRewardClaim
+      weekKey="2026-12-27"
+      reward={{ name: 'Snowflake Saddle Pad', description: 'A pad.' } as never}
+      claimed={false}
+      claimOpen
+      earned
+      tasksToGo={0}
+      {...week}
+    />
+  );
+  /** The reward; `next` is the week as the page's next read has it. */
+  function ReadAgain({ next }: { next: object }) {
+    const [week, setWeek] = useState({});
+    return (
+      <>
+        {reward(week)}
+        <input aria-label="Elsewhere" />
+        <button type="button" data-testid="read-again" onClick={() => setWeek(next)} />
+      </>
+    );
+  }
+  const readAgain = () => fireEvent.click(screen.getByTestId('read-again'));
+  const refuse = async (next: object) => {
+    const line = held('weekly-tasks/claim', refused);
+    show(<ReadAgain next={next} />);
+    const button = screen.getByRole('button', { name: 'Claim Snowflake Saddle Pad' });
+    await pressAndInsist(button, line);
+    line.release();
+    await staysAfterRefusal(button);
+  };
+
+  it('rests on the link when the next read says it was claimed already', async () => {
+    await refuse({ claimed: true });
+    readAgain();
+    expect(screen.getByRole('link', { name: 'See it in your inventory' })).toHaveFocus();
+  });
+
+  it('rests on the line that says so when the next read says the time has passed', async () => {
+    await refuse({ claimOpen: false });
+    readAgain();
+    expect(screen.getByText('The time to claim this reward has passed.')).toHaveFocus();
+  });
+
+  it('does not pull the keyboard back when the player has moved on', async () => {
+    const line = held('weekly-tasks/claim', () => ok({ alreadyClaimed: false }));
+    show(<ReadAgain next={{}} />);
+    await pressAndInsist(screen.getByRole('button', { name: /^Claim/ }), line);
+    screen.getByLabelText('Elsewhere').focus();
+    line.release();
+    await screen.findByRole('link', { name: 'See it in your inventory' });
+    expect(screen.getByLabelText('Elsewhere')).toHaveFocus();
+  });
+
   it('keeps the keyboard while claiming and after a refusal', async () => {
     const line = held('weekly-tasks/claim', refused);
-    show(
-      <WeeklyRewardClaim
-        weekKey="2026-12-27"
-        reward={{ name: 'Snowflake Saddle Pad', description: 'A pad.' } as never}
-        claimed={false}
-        claimOpen
-        earned
-        tasksToGo={0}
-      />
-    );
+    show(reward());
     const button = screen.getByRole('button', { name: 'Claim Snowflake Saddle Pad' });
     await pressAndInsist(button, line);
     line.release();
@@ -185,12 +261,19 @@ describe('the Hall of Fame nomination', () => {
 });
 
 describe('allocating a stat point', () => {
-  /** One press, with `ready` points before it. */
-  const spend = async (ready: number) => {
+  const spent = () => ok({ statName: 'precision', newStatValue: 11, remainingStatPoints: 0 });
+  /** One press, with `ready` points before it; `answer` and `readAgain` are what follows. */
+  const spend = async (
+    ready: number,
+    answer = spent,
+    readAgain?: () => Promise<Response | void>
+  ) => {
     let points = ready;
     server.use(
-      http.get(api('horses/7/xp'), () =>
-        ok({
+      http.get(api('horses/7/xp'), async () => {
+        const instead = points < ready ? await readAgain?.() : undefined;
+        if (instead) return instead;
+        return ok({
           horseId: 7,
           horseName: 'Moonflower',
           currentXP: 0,
@@ -198,12 +281,12 @@ describe('allocating a stat point', () => {
           nextStatPointAt: 1000,
           xpToNextStatPoint: 1000,
           pointsPerStatPoint: 1000,
-        })
-      )
+        });
+      })
     );
     const line = held('horses/7/allocate-stat', () => {
       points -= 1;
-      return ok({ statName: 'precision', newStatValue: 11 });
+      return answer();
     });
     show(
       <Routes>
@@ -215,11 +298,11 @@ describe('allocating a stat point', () => {
     const button = await screen.findByRole('button', { name: 'Allocate' });
     await pressAndInsist(button, line);
     line.release();
-    return button;
+    return { button, line };
   };
 
   it('keeps the keyboard on the button while another point is ready', async () => {
-    const button = await spend(2);
+    const { button } = await spend(2);
     await screen.findByText(/is now 11/);
     await staysAfterRefusal(button);
   });
@@ -227,6 +310,58 @@ describe('allocating a stat point', () => {
   it('rests on the line that says what changed when the last point is spent', async () => {
     await spend(1);
     await waitFor(() => expect(screen.getByText(/is now 11/)).toHaveFocus());
+  });
+
+  it('stays busy until the points are read again, so the last point is sent once', async () => {
+    let arrive = () => {};
+    const read = new Promise<void>((resolve) => (arrive = resolve));
+    const asked = vi.fn();
+    const { button, line } = await spend(1, spent, () => {
+      asked();
+      return read;
+    });
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    await userEvent.setup().keyboard('{Enter}');
+    fireEvent.click(button);
+    arrive();
+    await waitFor(() => expect(screen.getByText(/is now 11/)).toHaveFocus());
+    expect(line.sent).toBe(1);
+  });
+
+  it('counts the point as spent when the read never answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const asked = vi.fn();
+      let arrive = () => {};
+      const read = new Promise<void>((resolve) => (arrive = resolve));
+      await spend(1, spent, () => {
+        asked();
+        return read;
+      });
+      await waitFor(() => expect(asked).toHaveBeenCalled());
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByText(/is now 11/)).toHaveFocus();
+      expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
+      arrive();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rests on the refusal when an out-of-date page had no point left', async () => {
+    await spend(1, () => HttpResponse.json({ success: false, message: 'x' }, { status: 400 }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull());
+    expect(document.body).not.toHaveFocus();
+    expect(document.activeElement).toBe(screen.getByRole('alert').parentElement);
+  });
+
+  it('rests on Try Again when the points cannot be read again', async () => {
+    await spend(1, spent, async () => refused());
+    const retry = await screen.findByRole('button', { name: 'Try Again' });
+    expect(retry).toHaveFocus();
+    expect(fireEvent.keyDown(retry, { key: 'Enter', repeat: true })).toBe(false);
   });
 });
 
