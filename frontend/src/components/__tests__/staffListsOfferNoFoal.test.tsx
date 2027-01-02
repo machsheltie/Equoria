@@ -140,6 +140,30 @@ describe('no list offers a foal under 3 (Equoria-ole5g)', () => {
   });
 });
 
+describe('My Riders offers no retired horse (Equoria-ot67t)', () => {
+  it('lists a 20-year-old and a mare of 21 in foal, but no other horse of 21', async () => {
+    server.use(
+      http.get(`${base}/api/v1/horses`, () =>
+        ok([
+          { id: 3, name: 'Late Clover', breed: 'Thoroughbred', age: 20 },
+          { id: 4, name: 'Old Sorrel', breed: 'Thoroughbred', age: 21 },
+          { id: 5, name: 'Dam Hazel', breed: 'Thoroughbred', age: 21, inFoal: true },
+        ])
+      ),
+      http.get(`${base}/api/v1/riders/user/:userId`, () => HttpResponse.json([rider])),
+      http.get(`${base}/api/v1/riders/assignments`, () => HttpResponse.json([]))
+    );
+    const user = userEvent.setup();
+    inApp(<MyRidersDashboard userId="user-ot67t" onBrowseMarketplace={() => {}} />);
+
+    await user.click(await screen.findByTestId('assign-button-501'));
+
+    expect(await screen.findByRole('button', { name: /late clover/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /dam hazel/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /old sorrel/i })).not.toBeInTheDocument();
+  });
+});
+
 describe('a refused foal says why (Equoria-ole5g)', () => {
   it('has the trainer sentence for its code', () => {
     expect(assignStaffRefusalCodes(undefined).horseTooYoungForTrainer).toBe(
