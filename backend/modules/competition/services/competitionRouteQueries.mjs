@@ -12,6 +12,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { enterShowTx } from '../shows/showEntryTx.mjs';
 import { toShowListItem } from './showListView.mjs';
+import { withEntryCounts } from './showEntryCounts.mjs';
 import {
   decodeCursor,
   findKeysetPage,
@@ -44,16 +45,15 @@ export async function listShowsPaginated({ where, skip, limit, cursor, readMore 
       skip,
       cursor,
       extra: {
-        include: { _count: { select: { entries: true } } },
         // Read for toShowListItem, which words them and never sends them (Equoria-3siaj.6).
         omit: { prestigeEventClass: false, prestigeOccurrenceKey: false },
       },
     }),
     prisma.show.count({ where }),
   ]);
-  const more = await readMore(shows);
+  const [counted, more] = await Promise.all([withEntryCounts(shows), readMore(shows)]);
   return {
-    shows: shows.map(show => ({ ...toShowListItem(show), ...more.get(show.id) })),
+    shows: counted.map(show => ({ ...toShowListItem(show), ...more.get(show.id) })),
     total,
     pageInfo,
   };

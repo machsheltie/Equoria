@@ -29,8 +29,8 @@ function requirementOf(show) {
  * the show. There is no ceiling: owner ruling q339 (2026-11-03), shows have no
  * entry cap, ever.
  *
- * @param {object} show A Show row read with `_count: { select: { entries: true } }` and with its
- *   Prestige class and key, which are never sent.
+ * @param {object} show A Show row counted by withEntryCounts, with its Prestige class and key,
+ *   which are never sent.
  * @returns {object}
  */
 export function toShowListItem(show) {

@@ -28,6 +28,7 @@ import {
   showEventSelect,
 } from '../rules/majorEventRules.mjs';
 import { startOfShowWeek } from '../rules/showHostingLimits.mjs';
+import { withEntryCounts } from './showEntryCounts.mjs';
 
 const kindOrder = majorEventKindFacts.map(({ kind }) => kind);
 const factsOf = kind => majorEventKindFacts.find(facts => facts.kind === kind);
@@ -251,7 +252,6 @@ export async function getMajorEvents({
         levelMin: true,
         levelMax: true,
         closeDate: true,
-        _count: { select: { entries: true } },
       },
     }),
     readOpenedKeys(db, now, firstMondays),
@@ -265,7 +265,7 @@ export async function getMajorEvents({
           readEntryHorses(db, userId, now),
         ]);
   const view = buildMajorEventsView({
-    shows,
+    shows: await withEntryCounts(shows, db),
     openedKeys,
     enteredHorses,
     rankedHorses,

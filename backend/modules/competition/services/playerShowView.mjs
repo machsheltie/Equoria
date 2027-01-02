@@ -6,6 +6,7 @@
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
+import { withEntryCounts } from './showEntryCounts.mjs';
 
 /** The statuses a player may ask the list for. */
 export const browsableShowStatuses = Object.freeze(['open', 'closed', 'completed']);
@@ -30,7 +31,6 @@ export const browseShowSelect = Object.freeze({
   runDate: true,
   openDate: true,
   closeDate: true,
-  _count: { select: { entries: true } },
 });
 
 /**
@@ -134,7 +134,7 @@ export async function playerShowStatus(show, { client = prisma } = {}) {
 /**
  * One show in the list.
  *
- * @param {object} show a row read with browseShowSelect
+ * @param {object} show a row read with browseShowSelect and counted by withEntryCounts
  * @param {Set<number>} settledIds the listed shows getSettledShowIds calls settled
  * @returns {object}
  */
@@ -145,7 +145,7 @@ function toBrowseShow(show, settledIds) {
 /**
  * One page of the shows list, soonest close first, and how many shows match.
  *
- * The three reads share one snapshot: a show that finishes settling between them is
+ * The reads share one snapshot: a show that finishes settling between them is
  * seen as settled by all of them or by none, so the shows listed, the status each is
  * given and the total always agree.
  *
@@ -167,7 +167,8 @@ export async function listBrowseShows(where, { skip, take }, { client = prisma }
       const total = await tx.show.count({ where });
       const completedIds = rows.filter(row => row.status === 'completed').map(row => row.id);
       const settledIds = new Set(await getSettledShowIds(completedIds, { client: tx }));
-      return { shows: rows.map(row => toBrowseShow(row, settledIds)), total };
+      const counted = await withEntryCounts(rows, tx);
+      return { shows: counted.map(row => toBrowseShow(row, settledIds)), total };
     },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
     { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
