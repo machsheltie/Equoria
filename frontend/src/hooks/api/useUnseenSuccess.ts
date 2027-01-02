@@ -8,9 +8,11 @@
  * was left.
  *
  * A refusal or a lost answer is heard the same way (Equoria-6ntwu): the next form opened reads
- * it from the cache, and it is taken out on the next press or when the form is closed.
+ * it from the cache. Once a form has drawn it, it is taken out on the next press or when the
+ * form is closed. One not yet drawn stays, even when its form is closed over it.
  */
 
+import { useLayoutEffect } from 'react';
 import { useQueryClient, type MutationKey, type QueryClient } from '@tanstack/react-query';
 import { useMutationCacheNow } from './useMutatingNow';
 
@@ -55,7 +57,14 @@ export function useUnseenSuccess<Sent>(
   };
 }
 
-/** Forgets this form's failed payments: the player has pressed again, or closed the form. */
+/** Failed payments a form has drawn: each by itself, whichever client's cache holds it. */
+const drawnRefusals = new WeakSet<object>();
+
+/**
+ * Forgets the failed payments this form has drawn: the player has pressed again, or closed
+ * the form. The cache holds an answer before the form is drawn again, so not all it holds
+ * has been seen.
+ */
 export function forgetRefusal<Sent>(
   client: QueryClient,
   mutationKey: MutationKey,
@@ -64,7 +73,7 @@ export function forgetRefusal<Sent>(
   const cache = client.getMutationCache();
   cache
     .findAll({ mutationKey, status: 'error' })
-    .filter(({ state }) => isMine(state.variables as Sent))
+    .filter((mutation) => drawnRefusals.has(mutation) && isMine(mutation.state.variables as Sent))
     .forEach((mutation) => cache.remove(mutation));
 }
 
@@ -90,8 +99,14 @@ export function useUnseenRefusal<Sent>(
   // Drawn again when another payment is the failed one, or none is.
   useMutationCacheNow((client) => String(newestFailed(client)?.mutationId ?? ''));
 
+  const drawn = newestFailed(queryClient);
+  // Noted when the line is on the page, not while drawing: React may throw a drawing away.
+  useLayoutEffect(() => {
+    if (drawn) drawnRefusals.add(drawn);
+  }, [drawn]);
+
   return {
-    refusal: newestFailed(queryClient)?.state.error ?? null,
+    refusal: drawn?.state.error ?? null,
     forget: () => forgetRefusal(queryClient, mutationKey, isMine),
   };
 }
