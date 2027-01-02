@@ -702,6 +702,15 @@
   }
 }
 
+/* Reduced motion switches the pulse off (index.css, displayPreferences.css), so
+   the ring stands still as its first frame (Equoria-4zu7n). A running animation
+   overrides this rule, so nothing changes with motion allowed. */
+[style*='onboarding-ring-pulse'] {
+  box-shadow:
+    0 0 0 3px var(--celestial-primary),
+    0 0 12px 6px rgba(var(--electric-blue-500-rgb, 99, 179, 237), 0.4);
+}
+
 /* ─────────────────────────────────────────────────────────────────────────── */
 /*  GAME COMPONENT LIBRARY + ALPHA / TIER TOKENS                              */
 /* ─────────────────────────────────────────────────────────────────────────── */
