@@ -41,6 +41,8 @@ const { default: app } = await import('../../../app.mjs');
 const { listShowsPaginated } = await import('../services/competitionRouteQueries.mjs');
 const { browseShowsWhere, listBrowseShows } = await import('../services/playerShowView.mjs');
 const { getMajorEvents } = await import('../services/majorEventsView.mjs');
+const { withEntryCounts } = await import('../services/showEntryCounts.mjs');
+const { majorEventClasses } = await import('../rules/competitionRewards.mjs');
 const { generateTestToken } = await import('../../../tests/helpers/authHelper.mjs');
 const { createCleanupTracker } = await import('../../../__tests__/helpers/failLoudCleanup.mjs');
 const { createTestHorse, cleanupTestHorses } = await import('../../../__tests__/helpers/createTestHorse.mjs');
@@ -51,10 +53,13 @@ const tag = randomBytes(5).toString('hex');
 const prefix = `TestFixture-yuey7-${tag}`;
 const origin = 'http://localhost:3000';
 const dayMs = 24 * 60 * 60 * 1000;
-// Ahead of ordinary shows on both lists, but after competitionListView's fixtures of 1990, which
-// must head the list when the two files run side by side.
-const runDate = new Date('1995-01-01T12:00:00.000Z');
-const closeDate = new Date(Date.now() + 3 * dayMs);
+// Suites share a database, so these shows must not push another file's off a first page.
+// GET /competition reads by runDate: competitionListView (1990), majorEventsList and
+// teamShowGroundwork (2001) must stay ahead of these, and these ahead of ordinary shows.
+// GET /shows and the Home suggestion read by closeDate: ownerShowCancel and majorEventEntry
+// expect shows that close within days, so these close after them.
+const runDate = new Date('2005-01-01T12:00:00.000Z');
+const closeDate = new Date(Date.now() + 400 * dayMs);
 const entryCounts = [0, 1, 3];
 
 const showIds = [];
@@ -100,13 +105,21 @@ const get = path =>
     .set('Origin', origin)
     .set('Authorization', `Bearer ${generateTestToken({ id: player.id, email: player.email, role: 'user' })}`);
 
+const entryReads = events => events.filter(({ query }) => query.includes('"show_entries"'));
+
+/** The show ids each statement that read show entries names; every one must name some. */
+function showIdsNamedByEntryReads(events) {
+  const reads = entryReads(events);
+  expect(reads.length).toBeGreaterThan(0);
+  return reads.map(({ query, params }) => {
+    expect(query).toMatch(/"showId" IN \(/);
+    return JSON.parse(params).filter(value => Number.isInteger(value) && value > 0);
+  });
+}
+
 /** Every statement that read show entries names listed shows, and between them all of them. */
 function expectEntryReadsLimitedTo(events, listedIds) {
-  const reads = events.filter(({ query }) => query.includes('"show_entries"'));
-  expect(reads.length).toBeGreaterThan(0);
-  for (const { query, params } of reads) {
-    expect(query).toMatch(/"showId" IN \(/);
-    const named = JSON.parse(params).filter(value => Number.isInteger(value) && value > 0);
+  for (const named of showIdsNamedByEntryReads(events)) {
     expect(named.sort((a, b) => a - b)).toEqual([...listedIds].sort((a, b) => a - b));
   }
 }
@@ -225,6 +238,14 @@ describe('shows with none, one and three entries', () => {
   });
 });
 
+describe('an empty list', () => {
+  it('reads no show entries', async () => {
+    const { result, events } = await recorder.measure(() => withEntryCounts([], observedClient));
+    expect(result).toEqual([]);
+    expect(entryReads(events)).toEqual([]);
+  });
+});
+
 describe('the number of statements, for 1, 20 and 100 shows', () => {
   it.each([
     [
@@ -281,7 +302,18 @@ describe('the major events', () => {
         expect(listed.get(made[1].id).entries).toBe(0);
         expect(listed.get(made[2].id).entries).toBe(1);
       }
-      expectEntryReadsLimitedTo(events, [...listed.keys()]);
+      // The view also reads shows it then leaves off, and other suites' major events: each read
+      // names every listed show, and no show that is not a major event.
+      for (const named of showIdsNamedByEntryReads(events)) {
+        expect(named).toEqual(expect.arrayContaining([...listed.keys()]));
+        const others = await prisma.show.count({
+          where: {
+            id: { in: named },
+            OR: [{ prestigeEventClass: null }, { prestigeEventClass: { notIn: [...majorEventClasses] } }],
+          },
+        });
+        expect(others).toBe(0);
+      }
       sent.push(statements.length);
     }
     expect(sent).toEqual([sent[0], sent[0], sent[0]]);
