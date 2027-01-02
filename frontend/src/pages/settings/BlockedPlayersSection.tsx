@@ -18,6 +18,7 @@ import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import { useClearPlayerBlock, usePlayerBlocks } from '@/hooks/api/usePlayerBlocks';
 import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 
 const kindWords = { mute: 'Muted', block: 'Blocked' } as const;
 const undoWords = { mute: 'Unmute', block: 'Unblock' } as const;
@@ -26,8 +27,9 @@ export const BlockedPlayersSection: React.FC = () => {
   const blocks = usePlayerBlocks();
   const clear = useClearPlayerBlock();
 
-  // A keyboard player's place (Equoria-r4j5y): when the pressed row goes, the next row's button
-  // takes the focus, or the heading when no row follows.
+  // A keyboard player's place (Equoria-r4j5y): when the pressed row goes, the next row takes the
+  // focus, or the heading when no row follows. Never a button: a second Enter there would take the
+  // next player off the list too.
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const pressed = useRef<{ userId: string; after: string[] } | null>(null);
@@ -43,10 +45,10 @@ export const BlockedPlayersSection: React.FC = () => {
     pressed.current = null;
     if (!stillHere.current || document.activeElement !== document.body) return;
     const next = press.after.find(listed);
-    const button = next
-      ? list.current?.querySelector<HTMLElement>(`[data-testid="blocked-player-${next}"] button`)
+    const row = next
+      ? list.current?.querySelector<HTMLElement>(`[data-testid="blocked-player-${next}"]`)
       : null;
-    (button ?? heading.current)?.focus({ preventScroll: true });
+    (row ?? heading.current)?.focus({ preventScroll: true });
   }, [players]);
 
   const undo = (userId: string, byKeyboard: boolean) => {
@@ -88,8 +90,14 @@ export const BlockedPlayersSection: React.FC = () => {
               key={player.userId}
               className="settings-blocked__player"
               data-testid={`blocked-player-${player.userId}`}
+              // Takes the focus when the row above goes; read out by the name and its kind.
+              tabIndex={-1}
+              aria-labelledby={`blocked-name-${player.userId}`}
             >
-              <span className="settings-blocked__name text-role-primary">
+              <span
+                id={`blocked-name-${player.userId}`}
+                className="settings-blocked__name text-role-primary"
+              >
                 {player.username}
                 <span className="settings-blocked__kind text-role-muted">
                   {kindWords[player.kind]}
@@ -105,10 +113,7 @@ export const BlockedPlayersSection: React.FC = () => {
                 keepFocusWhilePending
                 aria-label={`${undoWords[player.kind]} ${player.username}`}
                 onClick={(event) => undo(player.userId, event.detail === 0)}
-                // A held Enter must not go on to undo the next player.
-                onKeyDown={(event) => {
-                  if (event.repeat) event.preventDefault();
-                }}
+                onKeyDown={ignoreHeldEnter}
               >
                 {undoWords[player.kind]}
               </Button>

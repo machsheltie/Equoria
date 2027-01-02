@@ -4,10 +4,11 @@
  * whom you asked. Only you see it.
  *
  * A line stays where it is until the server has answered. Then the names close up, focus goes to
- * the next name (or the heading, when none is left), and a quiet line says what happened.
+ * the next name (or the heading, when none is left), and a quiet line says what happened. A line
+ * that a later read takes away hands the focus on the same way.
  */
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { LoadingRegion, Skeleton } from '@/components/ui/state';
@@ -37,12 +38,25 @@ function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps
   const line = useRef<HTMLLIElement>(null);
   const name = useRef<HTMLAnchorElement>(null);
 
+  // The focus leaves a line that is going, if it was on it.
+  const handOn = (going: HTMLLIElement | null) => {
+    if (!going?.contains(document.activeElement)) return;
+    const next = going.nextElementSibling ?? going.previousElementSibling;
+    // Without scrolling: the lines close up, so the next name comes to where the player is.
+    (next?.querySelector('a') ?? heading.current)?.focus({ preventScroll: true });
+  };
+  const handOnAsItGoes = useRef(handOn);
+  handOnAsItGoes.current = handOn;
+
+  // A read can also take a line away, such as a request that turned out to be gone. A layout
+  // effect ends while its line is still on the page, so the focus is still there to be moved.
+  useLayoutEffect(() => {
+    const going = line.current;
+    return () => handOnAsItGoes.current(going);
+  }, []);
+
   const leave = (action: FriendAction) => {
-    if (line.current?.contains(document.activeElement)) {
-      const next = line.current?.nextElementSibling ?? line.current?.previousElementSibling;
-      // Without scrolling: the lines close up, so the next name comes to where the player is.
-      (next?.querySelector('a') ?? heading.current)?.focus({ preventScroll: true });
-    }
+    handOn(line.current);
     onDone(doneWords[action](username));
   };
 

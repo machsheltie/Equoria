@@ -24,12 +24,14 @@ export function usePlayerBlocks(enabled = true) {
   });
 }
 
+/** Returns the new read of the list itself. */
 function refreshAfterChange(queryClient: QueryClient) {
-  queryClient.invalidateQueries({ queryKey: playerBlocksKey });
+  const list = queryClient.invalidateQueries({ queryKey: playerBlocksKey });
   queryClient.invalidateQueries({ queryKey: ['forum'] });
   queryClient.invalidateQueries({ queryKey: ['community', 'activity'] });
   queryClient.invalidateQueries({ queryKey: ['messages'] });
   queryClient.invalidateQueries({ queryKey: ['friends'] });
+  return list;
 }
 
 export function useSetPlayerBlock() {
@@ -37,7 +39,7 @@ export function useSetPlayerBlock() {
   return useMutation({
     mutationFn: ({ userId, kind }: { userId: string; kind: PlayerBlockKind }) =>
       playerBlocksApi.set(userId, kind),
-    onSuccess: () => refreshAfterChange(queryClient),
+    onSuccess: () => void refreshAfterChange(queryClient),
   });
 }
 
@@ -45,6 +47,8 @@ export function useClearPlayerBlock() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => playerBlocksApi.clear(userId),
+    // Stays pending until the list is read again: until then the row and its button are still
+    // there to be pressed (Equoria-r4j5y).
     onSuccess: () => refreshAfterChange(queryClient),
   });
 }
