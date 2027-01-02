@@ -424,6 +424,31 @@ describe('TransferLeadershipModal: a list that changed', () => {
     expect(confirm()).toBeDisabled();
   });
 
+  it('does not say a member left whom the server will not list', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.patch(`${club5}/transfer-leadership`, () =>
+        HttpResponse.json(
+          { success: false, message: 'raw server words', code: 'memberNotListed' },
+          { status: 409 }
+        )
+      )
+    );
+    open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    // The whole club fits the page now, and the member refused is not on it.
+    stored = [1, 2, 4];
+    await user.click(confirm());
+    await shows(2, 4);
+    expect(
+      screen.getByText("Leadership couldn't be transferred to that member.")
+    ).toBeInTheDocument();
+    expect(notListed('Rider 3')).toBeInTheDocument();
+    expect(hasLeft('Rider 3')).toBeNull();
+    expect(confirm()).toBeDisabled();
+  });
+
   it('says who left until somebody else is chosen', async () => {
     const user = userEvent.setup();
     const queryClient = open();
