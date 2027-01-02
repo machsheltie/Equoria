@@ -117,6 +117,8 @@ async function hold(page: Page, address: RegExp | string) {
       isHolding = false;
       await Promise.all(held.splice(0).map((route) => route.fallback()));
     },
+    /** The connection of those already held breaks; later requests are held. */
+    breakOff: () => Promise.all(held.splice(0).map((route) => route.abort('connectionreset'))),
   };
 }
 
@@ -563,6 +565,8 @@ test.describe('the built game', () => {
     ['is gone', 'before'],
     ['breaks off', 'after'],
     ['breaks off', 'before'],
+    ['is answered with the page itself', 'after'],
+    ['is answered with the page itself', 'before'],
   ] as const) {
     test(`the main stylesheet ${failure} ${order} the game's script runs: one quiet reload, then the card at once`, async ({
       page,
@@ -582,7 +586,15 @@ test.describe('the built game', () => {
         asked += 1;
         if (order === 'after') await second();
         if (failure === 'breaks off') await route.abort('connectionreset');
-        else await route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
+        else if (failure === 'is answered with the page itself') {
+          // As the live server answers for a file it does not have: 200 and index.html.
+          const gone = new URL('/assets/gone.css', route.request().url()).href;
+          const answer = page.waitForResponse((response) => response.url().endsWith(stylesheet));
+          await route.fallback({ url: gone });
+          const response = await answer;
+          expect(response.status()).toBe(200);
+          expect(response.headers()['content-type']).toContain('text/html');
+        } else await route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
         if (order === 'before') firstDone += 1;
       });
       await page.route(`**${script}`, async (route) => {
@@ -625,6 +637,49 @@ test.describe('the built game', () => {
     await expect(stableCard(page)).toBeVisible(longWait);
     expect(asked).toBe(2);
     expect(await page.evaluate(() => sessionStorage.getItem('cardSeen'))).toBeNull();
+  });
+
+  /** The built game, its script here and its stylesheet still out. */
+  async function startWithoutStylesheet(page: Page) {
+    await playUnderLiveHeaders(page);
+    const { stylesheet, script } = game.mainFiles();
+    const main = await hold(page, `**${stylesheet}`);
+    const scriptCame = page.waitForResponse((response) => response.url().endsWith(script));
+    await page.goto('/', { waitUntil: 'commit' });
+    await scriptCame;
+    await expect.poll(main.count).toBe(1);
+    return main;
+  }
+
+  test('the main stylesheet breaks off once the card is up: the card stays, without a reload', async ({
+    page,
+  }) => {
+    const main = await startWithoutStylesheet(page);
+    await expectSlowCard(page);
+    await main.breakOff();
+    await page.waitForTimeout(3_000);
+    expect(main.count()).toBe(0); // a reload would ask for it again
+    await expectSlowCard(page);
+    main.stop();
+    await page.getByRole('link', { name: 'Try Again' }).click();
+    await expect(stableCard(page)).toBeVisible(longWait);
+  });
+
+  test('the connection is gone while the main stylesheet is out: the card at once, without a reload', async ({
+    page,
+    context,
+  }) => {
+    const main = await startWithoutStylesheet(page);
+    await page.waitForTimeout(1_000);
+    await context.setOffline(true);
+    await main.breakOff();
+    await expectSlowCard(page);
+    expect(main.count()).toBe(0); // a reload would ask for it again
+    expect(await page.evaluate(() => performance.now())).toBeLessThan(10_000);
+    await context.setOffline(false);
+    main.stop();
+    await page.getByRole('link', { name: 'Try Again' }).click();
+    await expect(stableCard(page)).toBeVisible(longWait);
   });
 
   test('an old page whose files are gone after a deploy: Try Again opens the new game', async ({
