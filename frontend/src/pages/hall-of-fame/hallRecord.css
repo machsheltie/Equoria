@@ -77,9 +77,13 @@
   text-align: right;
 }
 
-.hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone,
-.hall-wall__item:nth-child(even) .hall-wall__line {
+.hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone {
   justify-content: flex-end;
+}
+
+/* The crest stands at the picture's side here too. */
+.hall-wall__item:nth-child(even) .hall-wall__line {
+  flex-direction: row-reverse;
 }
 
 .hall-wall__hanging {
@@ -191,6 +195,10 @@
 
   .hall-wall__item:nth-child(even) .hall-wall__caption {
     text-align: center;
+  }
+
+  .hall-wall__item:nth-child(even) .hall-wall__line {
+    flex-direction: row;
   }
 
   .hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone,

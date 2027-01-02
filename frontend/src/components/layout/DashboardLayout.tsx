@@ -209,7 +209,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
                   color: 'var(--gold-primary)',
                   textShadow: 'var(--footer-gold-glow)',
                   // So faint, it cannot be read on a plain ground (Equoria-r7nhc.5).
-                  opacity: typeof ground === 'string' ? 0.7 : undefined,
+                  opacity: typeof ground === 'string' ? 0.75 : undefined,
                 }}
               >
                 Equoria

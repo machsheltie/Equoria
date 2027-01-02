@@ -26,7 +26,7 @@
   color: var(--gold-light);
   font-family: var(--font-announcer);
   /* No larger than the name in the arch. With large text it still fits across. */
-  font-size: min(var(--text-h1), 11vw);
+  font-size: min(var(--text-h1), 10vw);
   font-weight: 700;
   font-synthesis: none;
   line-height: var(--leading-tight);

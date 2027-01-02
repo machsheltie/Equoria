@@ -212,7 +212,7 @@
   align-content: center;
   margin-inline: 4%;
   min-height: var(--hall-archway-sill);
-  padding: calc(var(--space-4) + 14px) var(--space-3) var(--space-5);
+  padding: calc(var(--space-4) + 14px) min(var(--space-3), 3vw) var(--space-5);
   border: 1px solid transparent;
   border-top: 0;
   background: var(--horse-page-slate) border-box;
@@ -248,7 +248,7 @@
   margin: 0;
   font-family: var(--font-entity);
   /* With large text on a small phone, an ordinary name still fits across. */
-  font-size: min(var(--text-h1), 11vw);
+  font-size: min(var(--text-h1), 10vw);
   font-weight: 400;
   font-synthesis: none;
   line-height: var(--leading-tight);
