@@ -213,6 +213,19 @@ describe('ProfilePage: Save sends only the boxes she changed', () => {
     expect(held.user.stableName).toBe('Iron Gate Farm');
   });
 
+  it('still sends a box she typed back after a save that got no answer', async () => {
+    const { held, bodies } = stubServer({ lost: true });
+    const { client } = openAt('profile');
+    await saveOnThePage('Bio', 'Lover of greys');
+    await screen.findByText(/^Your profile may not have been saved\./);
+
+    await saveOnThePage('Bio', 'Keeper of bays');
+    await over(client);
+
+    expect(bodies[1]).toEqual({ bio: 'Keeper of bays' });
+    expect(held.user.bio).toBe('Keeper of bays');
+  });
+
   it('with nothing changed sends nothing, and takes the earlier refusal away', async () => {
     const { bodies } = stubServer({ refused: true });
     const { client } = openAt('profile');
