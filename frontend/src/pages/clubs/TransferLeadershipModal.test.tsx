@@ -61,6 +61,7 @@ function answer(cursor: string | null) {
   });
 }
 
+const gone = () => HttpResponse.json({ message: 'Club not found' }, { status: 404 });
 const broken = () => HttpResponse.json({ message: 'boom' }, { status: 500 });
 const nextPageBroken = (cursor: string | null) => (cursor ? broken() : undefined);
 
@@ -102,6 +103,9 @@ function open() {
 const select = () => screen.queryByRole('combobox', { name: 'New president' });
 const more = () => screen.queryByRole('button', { name: 'Show more members' });
 const confirm = () => screen.getByRole('button', { name: 'Confirm Transfer' });
+const mayBeOld = () => screen.queryByText(/^This list may be out of date\./);
+const tryAgain = () => screen.queryByRole('button', { name: 'Try Again' });
+const notFound = () => screen.queryByText("We couldn't find what you were looking for.");
 const didNotLoad = () => screen.queryByText(/More members didn't load\./);
 const shownIds = () =>
   within(select()!)
@@ -220,6 +224,39 @@ describe('TransferLeadershipModal: when members do not load', () => {
     expect(select()).toHaveValue('p-2');
   });
 
+  it('keeps them when a read again fails, says so, and tries again', async () => {
+    const user = userEvent.setup();
+    const queryClient = open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    instead = broken;
+    await readAgain(queryClient);
+    await waitFor(() => expect(mayBeOld()).toHaveTextContent(/Something went wrong on our end/));
+    await shows(2, 3);
+    expect(select()).toHaveValue('p-3');
+    expect(confirm()).toBeEnabled();
+
+    stored = [1, 3, 4, 5];
+    instead = () => undefined;
+    await pressByKeyboard(tryAgain());
+    await shows(3, 4);
+    expect(mayBeOld()).toBeNull();
+    expect(select()).toHaveValue('p-3');
+    // The button went with its words.
+    expect(select()).toHaveFocus();
+  });
+
+  it('cannot hand over to a member who is no longer on the list', async () => {
+    const user = userEvent.setup();
+    const queryClient = open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    stored = [1, 2, 4, 5];
+    await readAgain(queryClient);
+    await shows(2, 4);
+    expect(confirm()).toBeDisabled();
+  });
+
   it('keeps them through a read again after a failed page, whether it works or not', async () => {
     const user = userEvent.setup();
     instead = nextPageBroken;
@@ -239,6 +276,11 @@ describe('TransferLeadershipModal: when members do not load', () => {
       expect(more()).toBeInTheDocument();
       // That read was not the one for more members.
       expect(didNotLoad()).toBeNull();
+      if (again === broken) {
+        await waitFor(() => expect(mayBeOld()).toBeInTheDocument());
+      } else {
+        await waitFor(() => expect(mayBeOld()).toBeNull());
+      }
     }
   });
 
@@ -253,6 +295,46 @@ describe('TransferLeadershipModal: when members do not load', () => {
     };
     await userEvent.setup().click(more()!);
     await waitFor(() => expect(more()).toHaveAttribute('aria-busy', 'true'));
+    expect(didNotLoad()).toBeNull();
+  });
+});
+
+describe('TransferLeadershipModal: a club that is gone', () => {
+  const nothingLeft = () => {
+    expect(select()).toBeNull();
+    expect(more()).toBeNull();
+    expect(screen.queryByText(nobodyElse)).toBeNull();
+    expect(confirm()).toBeDisabled();
+  };
+
+  it('takes the members away until a read succeeds, whatever fails in between', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    await userEvent.setup().selectOptions(select()!, 'p-3');
+    instead = gone;
+    await readAgain(queryClient);
+    await waitFor(() => expect(notFound()).toBeInTheDocument());
+    nothingLeft();
+
+    for (const fails of [broken, () => HttpResponse.error()]) {
+      instead = fails;
+      await readAgain(queryClient);
+      await waitFor(() => expect(tryAgain()).toBeInTheDocument());
+      nothingLeft();
+    }
+
+    instead = () => undefined;
+    await userEvent.setup().click(tryAgain()!);
+    await shows(2, 3);
+  });
+
+  it('takes them away at once when "Show more members" finds it gone', async () => {
+    open();
+    await shows(2, 3);
+    instead = gone;
+    await userEvent.setup().click(more()!);
+    await waitFor(() => expect(notFound()).toBeInTheDocument());
+    nothingLeft();
     expect(didNotLoad()).toBeNull();
   });
 });
