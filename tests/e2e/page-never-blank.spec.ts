@@ -472,6 +472,77 @@ test.describe('the built game', () => {
     await expect(stableCard(page)).toHaveCount(0);
   });
 
+  /* A stylesheet known to be missing (Equoria-sne4j): no 15 seconds of silence. */
+
+  for (const [failure, order] of [
+    ['is gone', 'after'],
+    ['is gone', 'before'],
+    ['breaks off', 'after'],
+    ['breaks off', 'before'],
+  ] as const) {
+    test(`the main stylesheet ${failure} ${order} the game's script runs: one quiet reload, then the card at once`, async ({
+      page,
+    }) => {
+      await playUnderLiveHeaders(page);
+      const { stylesheet, script } = game.mainFiles();
+      let asked = 0;
+      // In each load the second of the two files waits until the first one is done.
+      let firstDone = 0;
+      let secondAsked = 0;
+      const second = async () => {
+        const load = (secondAsked += 1);
+        await expect.poll(() => firstDone).toBeGreaterThanOrEqual(load);
+        await page.waitForTimeout(500);
+      };
+      await page.route(`**${stylesheet}`, async (route) => {
+        asked += 1;
+        if (order === 'after') await second();
+        if (failure === 'breaks off') await route.abort('connectionreset');
+        else await route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
+        if (order === 'before') firstDone += 1;
+      });
+      await page.route(`**${script}`, async (route) => {
+        if (order === 'before') await second();
+        await route.fallback();
+        if (order === 'after') firstDone += 1;
+      });
+      await page.goto('/', { waitUntil: 'commit' });
+      await expectSlowCard(page);
+      expect(asked).toBe(2);
+      // Counted from the reload.
+      expect(await page.evaluate(() => performance.now())).toBeLessThan(5_000);
+      await page.waitForTimeout(2_000);
+      expect(asked).toBe(2);
+      await expect(stableCard(page)).toHaveCount(0);
+    });
+  }
+
+  test('the main stylesheet is there after the one reload: the game starts and no card is seen', async ({
+    page,
+  }) => {
+    await playUnderLiveHeaders(page);
+    let asked = 0;
+    await page.route(`**${game.mainFiles().stylesheet}`, (route) => {
+      asked += 1;
+      if (asked > 1) return route.fallback();
+      return route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' });
+    });
+    await page.addInitScript(() => {
+      const look = () => {
+        const card = document.querySelector('.wait-card');
+        if (card?.checkVisibility({ visibilityProperty: true })) {
+          sessionStorage.setItem('cardSeen', 'true');
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(stableCard(page)).toBeVisible(longWait);
+    expect(asked).toBe(2);
+    expect(await page.evaluate(() => sessionStorage.getItem('cardSeen'))).toBeNull();
+  });
+
   test('an old page whose files are gone after a deploy: Try Again opens the new game', async ({
     page,
   }) => {
