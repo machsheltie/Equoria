@@ -69,8 +69,9 @@ export function limitedText(
   const after = next.slice(caret);
   if (!previous.endsWith(after)) return { value: previous, caret: previous.length };
   const upToCaret = next.slice(0, caret);
-  // Where the added text may be cut. Every visible character counts at least one, so no more
-  // than `max` of them can fit.
+  // Where the added text may be cut: within its first `max` + 1 visible characters. Most count at
+  // least one. A doubled space or a removed mark in a stable name counts nothing, so an over-long
+  // paste holding them may keep less than would fit.
   const cuts = [sameStart(previous.slice(0, previous.length - after.length), upToCaret)];
   for (const { index, segment } of visibleCharacters(upToCaret)) {
     if (cuts.length > max + 1) break;

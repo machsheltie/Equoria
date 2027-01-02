@@ -275,6 +275,34 @@ describe('naming the stable on the plate', () => {
     await rename();
     expect(bodies).toEqual([{ stableName: '🐎'.repeat(40) }]);
   });
+
+  // Equoria-vpa4b: the box counts the name as the server keeps it.
+  it('does not count doubled or outer spaces against the forty typed', async () => {
+    const user = userEvent.setup();
+    const bodies = stubBoundary(null);
+    renderPlate();
+    const spaced = '  Wildflower  Hollow  Moonlit  Meadows  Stable';
+
+    await user.click(await nameIt());
+    await user.keyboard(`${spaced}xyz`);
+    expect(field()).toHaveValue(spaced);
+    await user.keyboard('{Enter}');
+
+    await rename();
+    expect(bodies).toEqual([{ stableName: spaced.trim() }]);
+  });
+
+  // An emoji picker puts each one in whole, as a paste does.
+  it('takes forty emoji put in one at a time, and no more', async () => {
+    const user = userEvent.setup();
+    stubBoundary(null);
+    renderPlate();
+
+    await user.click(await nameIt());
+    for (let put = 0; put < 41; put += 1) await user.paste('🐎');
+
+    expect(field()).toHaveValue('🐎'.repeat(40));
+  });
 });
 
 const unreachable = "Can't reach the stable. Check your connection and try again.";

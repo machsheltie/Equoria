@@ -9,7 +9,6 @@ import {
   stableNameMaxLength,
   stableNameMinLength,
   stableNameRawMaxLength,
-  // @ts-expect-error -- the server's module is plain JavaScript without types
 } from '../../../../../backend/modules/auth/validators/stableName.mjs';
 import { stableNameSchema } from '../../validation-schemas';
 import { stableNameCount } from '../textLength';
@@ -28,6 +27,8 @@ const examples: [string, string][] = [
   ['forty-one letters', 'a'.repeat(41)],
   ['half of an emoji', 'Moon\uD83Dlight'],
   ['a very long run of spaces', `ab${' '.repeat(300)}cd`],
+  ['two hundred typed characters', `ab${' '.repeat(196)}cd`],
+  ['two hundred and one typed characters', `ab${' '.repeat(197)}cd`],
 ];
 
 const serverTakes = (typed: string) => {
@@ -45,5 +46,12 @@ describe('a stable name on the page and on the server', () => {
     // The page sends what its check hands back.
     const checked = stableNameSchema.safeParse(typed);
     expect(checked.success).toBe(serverTakes(checked.success ? checked.data : typed.trim()));
+  });
+
+  it('takes 200 typed characters and refuses 201, however short the cleaned name', () => {
+    const typed = (length: number) => `ab${' '.repeat(length - 4)}cd`;
+
+    expect(stableNameSchema.safeParse(typed(stableNameRawMaxLength)).success).toBe(true);
+    expect(stableNameSchema.safeParse(typed(stableNameRawMaxLength + 1)).success).toBe(false);
   });
 });
