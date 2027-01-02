@@ -86,7 +86,7 @@ describe('Appaloosa white-marking gene carrier rates (Equoria-62z0l)', () => {
 
   it('keeps Splash White 1 at 3 percent and rolls no tobiano or white horse', () => {
     near('SW1/n', genotypePercent('SW_SplashWhite:SW1/n'), 2.9, 0.15);
-    // 4.2 sampling deviations of 0.1 percent in this stream.
+    // 4.0 sampling deviations of 0.1 percent in this stream.
     near('SW1/SW1', genotypePercent('SW_SplashWhite:SW1/SW1'), 0.1, 0.02);
     near('W20/W20', genotypePercent('W_DominantWhite:W20/W20'), 0.1, 0.02);
     near('hasSplash', flagPercent('hasSplash'), 3, 0.15);

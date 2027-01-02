@@ -34,10 +34,14 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
     previous.alleleWeights.W_DominantWhite = { 'w/w': 0.998, 'W3/w': 0.002 };
     previous.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
     previous.alleleWeights.SB1_Sabino1 = { 'n/n': 0.85, 'SB1/n': 0.15 };
-    // What that migration leaves behind: the seed, with its own two Sabino 1 entries.
+    // What that migration leaves behind: the seed, with its own Sabino 1 and W20 entries.
     const corrected = JSON.parse(JSON.stringify(profile));
     corrected.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
     corrected.alleleWeights.SB1_Sabino1 = { 'n/n': 0.984, 'SB1/n': 0.016 };
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorises changing this test). Old contract:
+    // its W20 entries are the seed's. New contract: a later migration sells two copies, so here they are the values of its time.
+    corrected.allowedAlleles.W_DominantWhite = ['w/w', 'W3/w', 'W20/w'];
+    corrected.alleleWeights.W_DominantWhite = { 'w/w': 0.9733, 'W3/w': 0.002, 'W20/w': 0.0247 };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;

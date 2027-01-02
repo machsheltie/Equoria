@@ -535,7 +535,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
     // Two copies of W20, Cream and splash (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one
-    // copy only in a new horse. New contract: a fifth of the carriers have two; no more horses carry it.
+    // copy only in a new horse. New contract: a fifth of the W20 and splash carriers and about 7 in 100 Cream carriers have two;
+    // no more horses carry any of them.
     const open = [
       'E_Extension',
       'A_Agouti',
