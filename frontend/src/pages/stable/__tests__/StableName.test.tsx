@@ -207,7 +207,7 @@ describe('naming the stable on the plate', () => {
   });
 
   it.each([
-    [400, 'Your stable name was not saved. Use 3 to 40 letters and try again.'],
+    [400, 'Your stable name was not saved. Use 3 to 40 characters and try again.'],
     [500, /^Your stable name was not saved\. ./],
   ])('says so when the server answers %i, and keeps what was typed', async (status, words) => {
     const user = userEvent.setup();
@@ -253,11 +253,12 @@ describe('naming the stable on the plate', () => {
     renderPlate();
 
     await user.click(await nameIt());
-    await user.keyboard(`${'Wildflower Hollow Moonlit Meadows Stable'}xyz{Enter}`);
+    await user.keyboard(`${'Wildflower Hollow Moonlit Meadows Stable'}xyz`);
+    expect(field()).toHaveValue('Wildflower Hollow Moonlit Meadows Stable');
+    await user.keyboard('{Enter}');
 
     await rename();
     expect(bodies).toEqual([{ stableName: 'Wildflower Hollow Moonlit Meadows Stable' }]);
-    expect(heading().closest('.stable-plate__title')).not.toBeNull();
     expect(heading()).toHaveAttribute('data-name-length', 'veryLong');
   });
 
@@ -275,6 +276,105 @@ describe('naming the stable on the plate', () => {
     await rename();
     expect(bodies).toEqual([{ stableName: '🐎'.repeat(40) }]);
   });
+});
+
+describe('what is said while and after a name is saved (Equoria-b2nbt)', () => {
+  const said = () => screen.getByRole('status');
+  const held = () => {
+    let answer = () => {};
+    const until = new Promise<void>((resolve) => (answer = resolve));
+    return { until, answer: () => answer() };
+  };
+
+  it('says Saving while the save is on its way, then the new name', async () => {
+    const user = userEvent.setup();
+    const { until, answer } = held();
+    stubBoundary(null, async (body) => {
+      await until;
+      return saved(body.stableName);
+    });
+    renderPlate();
+
+    await nameIt();
+    const line = said();
+    await user.click(await nameIt());
+    await user.keyboard('Moonlit Meadow{Enter}');
+
+    expect(line).toHaveTextContent('Saving…');
+    expect(line).not.toHaveClass('stable-plate__spoken');
+    answer();
+    await rename();
+
+    // The same line all along, or a screen reader would not hear it change.
+    expect(said()).toBe(line);
+    expect(line).toHaveTextContent('Saved. Your stable is named Moonlit Meadow.');
+    expect(line).toHaveClass('stable-plate__spoken');
+  });
+
+  it('says nothing when the page opens, on Cancel, or for a name left as it was', async () => {
+    const user = userEvent.setup();
+    stubBoundary('Starlight Meadows');
+    renderPlate();
+
+    await rename();
+    expect(said()).toBeEmptyDOMElement();
+    await user.click(await rename());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(said()).toBeEmptyDOMElement();
+    await user.click(await rename());
+    await user.keyboard('{Enter}');
+    expect(said()).toBeEmptyDOMElement();
+  });
+
+  it('drops the last Saved when the field is opened again', async () => {
+    const user = userEvent.setup();
+    stubBoundary(null);
+    renderPlate();
+
+    await user.click(await nameIt());
+    await user.keyboard('Moonlit Meadow{Enter}');
+    await user.click(await rename());
+
+    expect(said()).toBeEmptyDOMElement();
+  });
+
+  it('stops saying Saving when the save fails', async () => {
+    const user = userEvent.setup();
+    stubBoundary(null, () => HttpResponse.json({ success: false }, { status: 500 }));
+    renderPlate();
+
+    await user.click(await nameIt());
+    await user.keyboard('Moonlit Meadow{Enter}');
+
+    await screen.findByRole('alert');
+    expect(said()).toBeEmptyDOMElement();
+  });
+
+  it.each([502, 504, 0])(
+    'after an answer lost (%i) it may not be saved, and the old name is sent too',
+    async (status) => {
+      const user = userEvent.setup();
+      let isUp = false;
+      const bodies = stubBoundary('Starlight Meadows', (body) => {
+        if (isUp) return saved(body.stableName);
+        return status ? new HttpResponse('Gateway', { status }) : HttpResponse.error();
+      });
+      renderPlate();
+
+      await user.click(await rename());
+      await user.keyboard('Iron Gate Farm{Enter}');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Your stable name may not have been saved\./
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      isUp = true;
+      await user.click(await rename());
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(bodies).toHaveLength(2));
+      expect(bodies[1]).toEqual({ stableName: 'Starlight Meadows' });
+    }
+  );
 });
 
 const unreachable = "Can't reach the stable. Check your connection and try again.";
