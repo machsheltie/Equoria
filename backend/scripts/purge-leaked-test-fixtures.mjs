@@ -305,7 +305,7 @@ async function executeScopedPurge(userIds, horseIds) {
     return { deletedUsers: 0 };
   }
 
-  await prisma.$transaction(async tx => {
+  const purging = prisma.$transaction(async tx => {
     // Never beside a nightly job or a time-back (Equoria-cv50k). Must be the first statement.
     await excludeJobsOrRefuseTx(tx);
     // No fold of the career totals beside it either; before any lock a fold could want.
@@ -414,7 +414,7 @@ async function executeScopedPurge(userIds, horseIds) {
       if (otherEntrants.length > 0) {
         const playerIds = otherEntrants.map(({ entrantUserId }) => entrantUserId);
         await recountCareerTotalsTx(tx, { playerIds }).catch(error => {
-          throw gaveWayToOtherWork(error)
+          throw gaveWayToOtherWork(error) && error.code !== 'P2028'
             ? new PurgeRefusedError(
                 'Refused: a player who entered one of these horses before its sale, or a horse of ' +
                   'theirs, is in use this moment. Nothing was deleted. Run the purge again.',
@@ -448,6 +448,15 @@ async function executeScopedPurge(userIds, horseIds) {
     // holder's record names one of the claims.
     await purgeFixtureWeeklyTasksTx(tx, { userIds });
     await tx.user.deleteMany({ where: { id: { in: userIds } } });
+  });
+  await purging.catch(error => {
+    throw error?.code === 'P2028'
+      ? new PurgeRefusedError(
+          'Refused: the purge ran out of time before the database could start or finish it. Nothing was ' +
+            'deleted. Running it again helps only if other work held it up; else it needs more time.',
+          { cause: error },
+        )
+      : error;
   });
 
   return { deletedUsers: userIds.length };

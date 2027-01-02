@@ -145,7 +145,12 @@
         "await tx.$executeRaw`LOCK TABLE \"competition_results\" IN SHARE ROW EXCLUSIVE MODE`;"
       ],
       "function": "highestSettledId",
-      "entryPoints": ["foldCareerTotals", "rebuildCareerTotals", "runCareerTotalsFold"],
+      "entryPoints": [
+        "foldCareerTotals",
+        "rebuildCareerTotals",
+        "rebuildAlone",
+        "runCareerTotalsFold"
+      ],
       "holdsAtMostMs": 5000,
       "holdLimitText": "const tableLockTransaction = { timeout: 5_000, isolationLevel: 'ReadCommitted' };",
       "namedAt": [
@@ -186,7 +191,9 @@
           "file": "backend/scripts/rebuildCareerTotals.mjs",
           "texts": [
             "import { rebuildCareerTotals } from '../modules/leaderboards/index.mjs';",
-            "rebuildCareerTotals(),"
+            "export async function rebuildAlone() {",
+            "rebuildCareerTotals(),",
+            "const { results } = await rebuildAlone();"
           ]
         }
       ],

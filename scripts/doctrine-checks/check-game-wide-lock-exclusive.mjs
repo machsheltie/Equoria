@@ -76,8 +76,10 @@
  *      text. Any other line that names one (a call, an import, a re-export, a
  *      new name for it, a quoted key), in the test file or in any module its
  *      closure reaches, counts as the table lock itself under rule 7. So does a
- *      cron registry job run or a scheduler start in a test helper, since that
- *      can run the scheduled job. A line in live code that is not pinned makes
+ *      cron registry job run, a scheduler start or any use of runScheduled or
+ *      initializeCronJobs in a test helper, since that can run the scheduled
+ *      job. A function other files can call that holds a pinned line, or calls
+ *      a private one that does, must be an entry point itself. A line in live code that is not pinned makes
  *      every suite that loads it fail until it is declared; a test file or
  *      helper can never be declared.
  *
@@ -190,6 +192,7 @@ export const allRowEntryPoints = [
   // Equoria-yaagy.7: the career totals of every player and horse; takes the results table.
   'foldCareerTotals',
   'rebuildCareerTotals',
+  'rebuildAlone',
   'runCareerTotalsFold',
   // Foaling: every overdue mare.
   'runFoalingJob',
@@ -422,7 +425,8 @@ export const allRowRouteRegistrations = {
 /**
  * A cron registry job run: `job.run(...)`, `retentionJob.run(cronJobService)`,
  * and a run on an element or a lookup of the registry
- * (`cronJobRegistry[0].run(...)`, `cronJobRegistry.find(...).run(...)`).
+ * (`cronJobRegistry[0].run(...)`, `cronJobRegistry.find(...).run(...)`). Any use of `.run`
+ * on a name bound to a job counts too (jobBindings).
  * Four registry jobs ignore the service they are handed and run for real, so a
  * stub service does not make the run safe.
  */
@@ -609,6 +613,25 @@ function cronServiceBindings(source) {
 }
 
 /**
+ * The names a file binds a registry job to, whatever they are: the default import of a module of
+ * services/jobs, a variable set from cronJobRegistry, and the variable of a loop over it.
+ */
+function jobBindings(source, code) {
+  const names = new Set();
+  for (const { specifier, defaultName, named } of staticImports(source)) {
+    if (!/(?:^|\/)services\/jobs\/[\w$]+Job\.mjs$/.test(specifier)) continue;
+    if (defaultName) names.add(defaultName);
+    for (const [local, imported] of named) {
+      if (imported === 'default') names.add(local);
+    }
+  }
+  const fromRegistry =
+    /(?<![\w$.])(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?:=|of)\s*cronJobRegistry(?![\w$])/g;
+  for (const m of code.matchAll(fromRegistry)) names.add(m[1]);
+  return [...names];
+}
+
+/**
  * Every catalogued all-row call site in one test file's source:
  * [{ entryPoint, line, text }], text being the trimmed source line.
  */
@@ -678,8 +701,13 @@ export function findAllRowCallSites(source) {
       }
     }
   }
-  for (const m of code.matchAll(registryRun)) {
-    at(registryRunEntryPoint, code, m.index);
+  const registryRuns = new Set([...code.matchAll(registryRun)].map((m) => m.index));
+  for (const binding of jobBindings(source, code)) {
+    const run = new RegExp(`(?<![\\w$.])${escapeRe(binding)}\\s*\\.\\s*run(?![\\w$])`, 'g');
+    for (const m of code.matchAll(run)) registryRuns.add(m.index);
+  }
+  for (const index of registryRuns) {
+    at(registryRunEntryPoint, code, index);
   }
   return found.sort((a, b) => a.line - b.line);
 }
@@ -1059,6 +1087,9 @@ export function findTableLockStatements(source) {
 /** The longest a live table lock (rule 8) may say it holds a table. */
 export const longestLiveTableLockMs = 5_000;
 
+/** Names that run whatever registered job they are handed, or every one of them (rule 8). */
+const anyJobRunners = ['runScheduled', 'initializeCronJobs'];
+
 /** A test file, or a module only tests load. */
 const isTestSide = (rel) => isTestFile(rel) || /(?:^|\/)(?:__tests__|tests)\//.test(rel);
 
@@ -1086,10 +1117,67 @@ export function findNamedLines(source, names) {
 }
 
 /**
+ * The functions of one live file that another file can call, that run a live table lock and are not
+ * in the entry's entryPoints: one that holds a line of `lines` (the declared lines), or that names a function
+ * private to the file that does. An anonymous default function is called `default`.
+ */
+function undeclaredRunners(source, lines, { entryPoints, function: holder }) {
+  const code = blankComments(source, { strings: true });
+  const exported = new Set();
+  for (const m of code.matchAll(/^export\s*\{([^}]*)\}(?!\s*from\b)/gm)) {
+    for (const part of m[1].split(',')) exported.add(part.trim().split(/\s+/)[0]);
+  }
+  for (const m of code.matchAll(/^export\s+default\s+([\w$]+)\s*;?\s*$/gm)) exported.add(m[1]);
+
+  // The functions and constants of the file, and the methods of its classes, each with its lines.
+  const parts = [];
+  let inClass = false;
+  code.split('\n').forEach((text, index) => {
+    if (/^[A-Za-z_$(]/.test(text)) {
+      const named =
+        /^(export\s+(?:default\s+)?)?(?:async\s+)?(?:function\b\s*\*?|const\b|let\b|var\b|(class)\b)\s*([\w$]+)/.exec(
+          text
+        );
+      const anonymous = /^export\s+default\s+(?:async\b\s*)?(?:\(|function\b|[\w$]+\s*=>)/.test(
+        text
+      );
+      inClass = Boolean(named?.[2]);
+      const name = inClass ? null : (named?.[3] ?? (anonymous ? 'default' : null));
+      const open = Boolean(named?.[1]) || (!named && anonymous) || exported.has(name);
+      parts.push({ name, open, text: '', lines: [] });
+    } else if (inClass) {
+      const method = /^ {2}(?:static\s+)?(?:async\s+)?(?:\*\s*)?([\w$]+)\s*\(/.exec(text);
+      if (method) parts.push({ name: method[1], open: true, text: '', lines: [] });
+    }
+    const part = parts.at(-1);
+    if (part) {
+      part.text += `${text}\n`;
+      part.lines.push(index + 1);
+    }
+  });
+
+  const runners = new Set(
+    parts.filter((part) => part.name && part.lines.some((line) => lines.includes(line)))
+  );
+  // A Set hands out what is added while it is walked.
+  for (const { name, open } of runners) {
+    // Every line that names the lock's own function is watched already.
+    if (open || name === holder) continue;
+    for (const part of parts) {
+      if (part.name && findNamedLines(part.text, [name]).length > 0) runners.add(part);
+    }
+  }
+  return [...runners]
+    .filter(({ name, open }) => open && !entryPoints.includes(name))
+    .map(({ name }) => name);
+}
+
+/**
  * What is wrong with the liveTableLocks entries against the code under `root`:
  * [{ file, message }]. The lock line stands in the function the entry names,
  * the limit line is there and says what the entry says, and every entry point
- * is a catalogued all-row entry point (so rule 1 sees a direct call).
+ * is a catalogued all-row entry point (so rule 1 sees a direct call). A function that holds a
+ * declared line and that other files can call is an entry point too.
  */
 function liveTableLockProblems(root, entries) {
   const problems = [];
@@ -1099,6 +1187,20 @@ function liveTableLockProblems(root, entries) {
     for (const name of entry.entryPoints) {
       if (!allRowEntryPoints.includes(name)) {
         fail(`${name} is not in allRowEntryPoints`);
+      }
+    }
+    for (const { file, texts } of entry.namedAt) {
+      const named = path.join(root, file);
+      if (!fs.existsSync(named)) continue;
+      const source = fs.readFileSync(named, 'utf8');
+      const declared = findNamedLines(source, [entry.function, ...entry.entryPoints])
+        .filter(({ text }) => texts.includes(text))
+        .map(({ line }) => line);
+      for (const name of undeclaredRunners(source, declared, entry)) {
+        problems.push({
+          file,
+          message: `liveTableLocks entry: ${name} runs the lock and is not in its entryPoints`,
+        });
       }
     }
     const abs = path.join(root, entry.file);
@@ -1175,6 +1277,9 @@ export function tableLockReach(root = repoRoot, textPins = [], live = []) {
         if (entryPoint === registryRunEntryPoint || entryPoint === schedulerStartEntryPoint) {
           found.push({ line, statement: `a live table lock through a ${entryPoint}`, text });
         }
+      }
+      for (const { line, name, text } of findNamedLines(source, anyJobRunners)) {
+        found.push({ line, statement: `a live table lock through ${name}`, text });
       }
     }
     return found;
