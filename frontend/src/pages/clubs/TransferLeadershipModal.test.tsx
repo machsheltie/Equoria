@@ -497,8 +497,11 @@ describe('TransferLeadershipModal: a list that changed', () => {
     const queryClient = open();
     await shows(2, 3);
     stored = [1, 3, 4, 5, 6, 7];
+    // The first page is held until the button has been pressed, however slow the machine is.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
     instead = async (cursor) => {
-      if (!cursor) await delay(100);
+      if (!cursor) await held;
       return undefined;
     };
     const before = asked.length;
@@ -506,6 +509,7 @@ describe('TransferLeadershipModal: a list that changed', () => {
     await waitFor(() => expect(asked.length).toBeGreaterThan(before));
     await pressByKeyboard(more());
     expect(more()).toHaveAttribute('aria-busy', 'true');
+    release();
     await shows(3, 4, 5, 6, 7);
   });
 

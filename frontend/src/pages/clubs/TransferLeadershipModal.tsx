@@ -53,23 +53,26 @@ export const TransferLeadershipModal: React.FC<{
     (m) => m.user.id !== membership.club.leader?.id
   );
   const isChosen = otherMembers.some((m) => m.user.id === chosen?.id);
-  /** What the list has to say by itself: who was chosen and left, or that more members came. */
+  /** What the list has to say by itself: that who was chosen is gone, or that more members came. */
   const listWords =
     clubData && chosen && !isChosen
-      ? `${chosen.username} has left the club.`
+      ? // With pages unread, who is missing here may still be a member.
+        `${chosen.username} ${clubQuery.hasNextPage ? 'is no longer on this list' : 'has left the club'}.`
       : clubData && clubData.idsByPage.length > 1
-        ? `Showing ${clubData.club.members.length} of ${clubData.club.memberCount} members.`
+        ? `${otherMembers.length} ${otherMembers.length === 1 ? 'member' : 'members'} shown.`
         : '';
 
   // The button pressed can go with the list, or before it comes: the keyboard stays in the window.
   const hasList = clubData !== undefined;
-  const hadList = useRef(hasList);
+  const hasChoice = hasList && (otherMembers.length > 0 || clubQuery.hasNextPage);
+  const had = useRef({ list: hasList, choice: hasChoice });
   useEffect(() => {
     const active = document.activeElement;
     if (hasList && active === bodyRef.current) selectRef.current?.focus();
-    if (!hasList && hadList.current && active === document.body) bodyRef.current?.focus();
-    hadList.current = hasList;
-  }, [hasList]);
+    const wentAway = (had.current.list && !hasList) || (had.current.choice && !hasChoice);
+    if (wentAway && active === document.body) bodyRef.current?.focus();
+    had.current = { list: hasList, choice: hasChoice };
+  }, [hasList, hasChoice]);
 
   const handleTransfer = async () => {
     if (!chosen || !isChosen) return;
@@ -84,8 +87,7 @@ export const TransferLeadershipModal: React.FC<{
       const { statusCode } = err as Partial<ApiError>;
       // The member or the club has changed since the list was read.
       if (statusCode === 404 || statusCode === 409) void clubQuery.refetch();
-      const couldNot =
-        "Leadership couldn't be transferred to that member. Reload the club and try again.";
+      const couldNot = "Leadership couldn't be transferred to that member.";
       setErrorMsg(
         actionMessageFor(err, {
           400: couldNot,
@@ -130,8 +132,8 @@ export const TransferLeadershipModal: React.FC<{
                   error={rereadFailure.error}
                   onRetry={() => {
                     void clubQuery.refetch();
-                    // This button leaves with its words.
-                    selectRef.current?.focus();
+                    // This button leaves with its words. With nobody to pick there is no list.
+                    (selectRef.current ?? bodyRef.current)?.focus();
                   }}
                 />
               )}
