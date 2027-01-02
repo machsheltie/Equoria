@@ -11,6 +11,8 @@ import { answerInTime, noAnswer } from '@/lib/http/answerInTime';
 import { isSignInOverError } from '@/lib/sessionEnd';
 
 const profile = { queryKey: ['profile'], exact: true };
+/** The same, for a page that looks at the cached profile itself. */
+export { profile as profileQuery };
 
 type Profile = { user?: User } | undefined;
 
@@ -52,6 +54,20 @@ export async function dropProfileReads(queryClient: QueryClient): Promise<boolea
   return dropped;
 }
 
+/** How many profile pages are open. */
+const openPages = new WeakMap<QueryClient, number>();
+
+/**
+ * A profile page says it is open (Equoria-8hdvd); call the result when it closes. While one
+ * is, a save with no answer reads the profile at once, wherever it was sent from: the page
+ * that sent it may be gone by then.
+ */
+export function profilePageOpened(queryClient: QueryClient): () => void {
+  const count = (by: number) => openPages.set(queryClient, (openPages.get(queryClient) ?? 0) + by);
+  count(1);
+  return () => void count(-1);
+}
+
 /**
  * A save of the profile that got no answer (Equoria-b2nbt): the server may still have kept
  * it, so what was read before is no longer sure and is read again at the next chance. A read
@@ -67,15 +83,16 @@ export async function markProfileUnsure(queryClient: QueryClient): Promise<void>
     queryKey: ['users', 'publicProfile'],
     refetchType: 'none',
   });
+  if (openPages.get(queryClient)) void readForOpenPage(queryClient);
 }
 
 /**
- * For a page that is open when a save gets no answer (Equoria-8hdvd): read the profile at
- * once, so it does not stand behind the server. The save may still land after this reading,
- * so the profile stays unsure until the next one.
+ * Read the profile for an open page, so it does not stand behind the server; a reading
+ * already asked for is enough. The save may still land after it, so the profile stays
+ * unsure until the next one.
  */
-export async function readUnsureProfile(queryClient: QueryClient): Promise<void> {
-  await queryClient.refetchQueries(profile);
+async function readForOpenPage(queryClient: QueryClient): Promise<void> {
+  await queryClient.refetchQueries(profile, { cancelRefetch: false });
   void queryClient.invalidateQueries({ ...profile, refetchType: 'none' });
 }
 

@@ -31,11 +31,11 @@
  * saved. The others show what was last read, which the server may have passed.
  * A failed re-read leaves the form standing.
  *
- * Equoria-8hdvd: after a save with no answer this page reads the profile again at
- * once, and again at Cancel or an unchanged Save while it is not sure.
+ * Equoria-8hdvd: while this page is open, a save with no answer reads the profile
+ * again at once; Cancel or an unchanged Save reads it again while it is not sure.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { User, FileText, Save, X, Home } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
@@ -63,7 +63,7 @@ import {
 import { characterCount, stableNameCount } from '../lib/utils/textLength';
 import { useLimitedText } from '../hooks/useLimitedText';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
-import { readUnsureProfile } from '../lib/utils/profileCache';
+import { profilePageOpened, profileQuery } from '../lib/utils/profileCache';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, notSavedWords, saveProfileRefused } from '@/lib/http/actionMessage';
@@ -95,6 +95,7 @@ const ProfilePage: React.FC = () => {
     reset: resetSave,
   } = useUpdateProfile();
   const queryClient = useQueryClient();
+  useEffect(() => profilePageOpened(queryClient), [queryClient]);
   const userId = profileData?.user?.id ?? 0;
   const {
     data: activityItems = [],
@@ -159,10 +160,11 @@ const ProfilePage: React.FC = () => {
   );
 
   /** True while a save that got no answer may have changed what the server holds. */
-  const isProfileUnsure = () => Boolean(queryClient.getQueryState(['profile'])?.isInvalidated);
+  const isProfileUnsure = () =>
+    Boolean(queryClient.getQueryState(profileQuery.queryKey)?.isInvalidated);
   /** A press that sends nothing reads the profile again while it is unsure. */
   const readAgainIfUnsure = () => {
-    if (isProfileUnsure()) void queryClient.refetchQueries({ queryKey: ['profile'], exact: true });
+    if (isProfileUnsure()) void queryClient.refetchQueries(profileQuery);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -204,10 +206,6 @@ const ProfilePage: React.FC = () => {
             )
           ),
         })),
-      // The save got no answer: this page is open, so it reads the profile at once.
-      onError: () => {
-        if (isProfileUnsure()) void readUnsureProfile(queryClient);
-      },
     });
   };
 
