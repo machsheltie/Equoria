@@ -22,9 +22,9 @@
  * no cards, no stat tiles. Staff are fixed characters; no XP is shown.
  */
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router';
-import { AlertTriangle, CheckCircle2, UsersRound } from 'lucide-react';
+import { AlertTriangle, UsersRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserGrooms } from '@/hooks/api/useGrooms';
 import { useUserRiders } from '@/hooks/api/useRiders';
@@ -41,26 +41,14 @@ import type { StaffPayLine } from '@/lib/api/staffPay';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Button } from '@/components/ui/button';
-import { useReturnFocus } from '@/hooks/useReturnFocus';
-import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
-import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
+import { ErrorState, SectionLoading } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { formatDate } from '@/lib/formatDate';
 import { gameDateKey } from '@/lib/gameTime';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
+import { coins } from './staff/coins';
+import PayAction from './staff/PayAction';
 import '@/styles/staffPage.css';
-
-function coins(amount: number): string {
-  return amount.toLocaleString();
-}
-
-const payRefusalCopy = {
-  insufficientFunds: "Your balance doesn't cover this pay.",
-  alreadyPaid: 'Already paid for this week.',
-  ...priceChangedCopy,
-};
 
 interface RollProps {
   heading: string;
@@ -177,98 +165,6 @@ function groomPayNote(name: string, line: StaffPayLine, weekEndsAt?: string): Re
           is paid.
         </p>
       )}
-    </>
-  );
-}
-
-/**
- * One groom's or rider's weekly pay: the fee on the button, one click, no receipt.
- * Disabled once this week is paid or while the balance is short; the fee still shows.
- * After a refused press only the new amount is known, so the older figures go until the re-read.
- */
-function PayAction({
-  label,
-  line,
-  onPay,
-  pending,
-  reading,
-  error,
-  testId,
-  unpaidLabel,
-}: {
-  label: string;
-  line: StaffPayLine;
-  /** The answer to the press; nothing when this one is already on its way. */
-  onPay: () => Promise<unknown> | undefined;
-  pending: boolean;
-  /** The pay is being read again. */
-  reading: boolean;
-  error: unknown;
-  testId: string;
-  unpaidLabel: string;
-}) {
-  // A keyboard on the button rests on the line under it once there is nothing to press. After a
-  // refusal the pay is read again, and that can say as much (Equoria-r4j5y).
-  const rest = useRef<HTMLParagraphElement>(null);
-  const focus = useReturnFocus(pending || (Boolean(error) && reading), rest);
-  return (
-    <>
-      {!line.amountOnly && (
-        <p className="text-[var(--text-secondary)]">{coins(line.weeklyFee)} EQ a week</p>
-      )}
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="mt-1"
-        onClick={(event) => {
-          const answer = onPay();
-          if (!answer) return;
-          focus.pressed(event.currentTarget);
-          // A refusal is said below, from the mutation.
-          void answer.catch(() => undefined).finally(focus.settled);
-        }}
-        onKeyDown={ignoreHeldEnter}
-        disabled={line.paidThisWeek || !line.canAfford}
-        pending={pending}
-        data-testid={testId}
-      >
-        {label} · {coins(line.amountDue)}
-        {'\u00a0'}EQ
-      </Button>
-      {line.paidThisWeek ? (
-        <p
-          ref={rest}
-          tabIndex={-1}
-          className="staff-row__rest mt-1 flex items-center gap-1.5 text-[var(--status-success)] sm:justify-end"
-        >
-          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          Paid this week
-        </p>
-      ) : line.feeUnpaid ? (
-        <p
-          ref={rest}
-          tabIndex={-1}
-          className="staff-row__rest mt-1 flex items-center gap-1.5 font-semibold text-[var(--status-warning)] sm:justify-end"
-        >
-          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          {unpaidLabel}
-        </p>
-      ) : !line.canAfford ? (
-        <p ref={rest} tabIndex={-1} className="staff-row__rest mt-1 text-[var(--text-secondary)]">
-          Not enough EQ
-        </p>
-      ) : null}
-      {line.owedDue > 0 && !line.amountOnly && (
-        <p className="text-xs text-[var(--text-secondary)]">
-          Includes {coins(line.owedDue)} EQ owed from earlier weeks
-        </p>
-      )}
-      {error ? (
-        <div className="mt-1">
-          <InlineError message={actionMessageFor(error, {}, payRefusalCopy)} />
-        </div>
-      ) : null}
     </>
   );
 }
