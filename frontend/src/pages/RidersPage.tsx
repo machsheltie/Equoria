@@ -42,6 +42,7 @@ const RidersPage: React.FC = () => {
     <PageContainer variant="wide" padded={false} className="pb-8">
       <PageHeader
         title="Rider Hall"
+        titleVariant="announcer"
         subtitle="Hire and manage riders for your competition horses"
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" />}
       />

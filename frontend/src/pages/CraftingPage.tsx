@@ -248,6 +248,7 @@ const CraftingPage: React.FC = () => {
     <PageContainer variant="wide" padded={false} className="pb-12" data-testid="crafting-page">
       <PageHeader
         title="Leathersmith Workshop"
+        titleVariant="announcer"
         subtitle="Craft custom tack from raw materials."
         icon={<Wrench className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
       />

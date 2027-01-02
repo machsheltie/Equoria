@@ -230,7 +230,7 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
               {/* Congratulations Heading */}
               <h2
                 id="prize-modal-title"
-                className="text-2xl font-bold text-[var(--text-primary)] mb-1"
+                className="type-ceremonial-title text-2xl text-[var(--text-primary)] mb-1"
                 data-testid="congratulations-heading"
               >
                 Congratulations! {getPlacementText(placement)}!

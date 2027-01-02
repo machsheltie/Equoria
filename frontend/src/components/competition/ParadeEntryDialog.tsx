@@ -186,7 +186,7 @@ export default function ParadeEntryDialog({
         }}
       >
         <GameDialogHeader>
-          <GameDialogTitle variant="ceremonial">{title}</GameDialogTitle>
+          <GameDialogTitle>{title}</GameDialogTitle>
           <GameDialogDescription>
             {show
               ? `${heldByLine(show.heldBy)} · Entries close ${formatDate(show.closeDate)}`

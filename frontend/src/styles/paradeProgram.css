@@ -198,7 +198,7 @@
 }
 
 .parade-entry__horse-name {
-  font-family: var(--font-entity);
+  font-family: var(--font-body);
   font-size: var(--text-lg);
 }
 

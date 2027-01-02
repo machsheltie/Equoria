@@ -73,6 +73,7 @@ const GroomsPage: React.FC = () => {
     <PageContainer variant="wide" padded={false} className="pb-8">
       <PageHeader
         title="Groom Quarters"
+        titleVariant="announcer"
         subtitle="Hire and manage grooms for daily horse care"
         icon={<Leaf className="w-6 h-6 text-[var(--gold-400)]" />}
       />

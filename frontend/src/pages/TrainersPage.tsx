@@ -45,6 +45,7 @@ const TrainersPage: React.FC = () => {
     <PageContainer variant="wide" padded={false} className="pb-8">
       <PageHeader
         title="Trainer Academy"
+        titleVariant="announcer"
         subtitle="Hire and manage trainers to coach your horses"
         icon={<GraduationCap className="w-6 h-6 text-[var(--gold-400)]" />}
       />
