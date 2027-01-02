@@ -138,14 +138,62 @@
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
     }
   ],
-  "tableLockTextNotExecuted": [
+  "liveTableLocks": [
     {
       "file": "backend/modules/leaderboards/services/careerTotals.mjs",
       "texts": [
         "await tx.$executeRaw`LOCK TABLE \"competition_results\" IN SHARE ROW EXCLUSIVE MODE`;"
       ],
-      "reason": "Equoria-yaagy.7: only foldCareerTotals runs it, for a moment. Nearly every suite loads this module through the app and never folds; one that does calls foldCareerTotals, rebuildCareerTotals or runCareerTotalsFold, which are catalogued as all-row entry points, so it must be exclusive."
-    },
+      "function": "highestSettledId",
+      "entryPoints": ["foldCareerTotals", "rebuildCareerTotals", "runCareerTotalsFold"],
+      "holdsAtMostMs": 5000,
+      "holdLimitText": "const tableLockTransaction = { timeout: 5_000, isolationLevel: 'ReadCommitted' };",
+      "namedAt": [
+        {
+          "file": "backend/modules/leaderboards/services/careerTotals.mjs",
+          "texts": [
+            "async function highestSettledId() {",
+            "export async function foldCareerTotals({",
+            "const highest = await highestSettledId();",
+            "export async function rebuildCareerTotals(options) {",
+            "return foldCareerTotals(options);"
+          ]
+        },
+        {
+          "file": "backend/modules/leaderboards/index.mjs",
+          "texts": ["foldCareerTotals,", "rebuildCareerTotals,"]
+        },
+        {
+          "file": "backend/services/jobs/careerTotalsFoldJob.mjs",
+          "texts": [
+            "import { foldCareerTotals } from '../../modules/leaderboards/index.mjs';",
+            "export async function runCareerTotalsFold(input) {",
+            "if (input?.runCareerTotalsFold) {",
+            "return input.runCareerTotalsFold();",
+            "const { results } = await foldCareerTotals(input);",
+            "run: runCareerTotalsFold,"
+          ]
+        },
+        {
+          "file": "backend/services/cronJobs.mjs",
+          "texts": [
+            "import { runCareerTotalsFold } from './jobs/careerTotalsFoldJob.mjs';",
+            "async runCareerTotalsFold(options) {",
+            "return runCareerTotalsFold(options);"
+          ]
+        },
+        {
+          "file": "backend/scripts/rebuildCareerTotals.mjs",
+          "texts": [
+            "import { rebuildCareerTotals } from '../modules/leaderboards/index.mjs';",
+            "rebuildCareerTotals(),"
+          ]
+        }
+      ],
+      "reason": "Equoria-yaagy.7: run twice a day by the careerTotalsFold job. A settlement holds its lock on the results from before it takes a result id until it ends, so once the fold has the whole table for a moment no lower id can still appear and the highest id is safe to count up to. It reads that one number and lets go; it asks for at most half a second, and a settlement is never made to fail."
+    }
+  ],
+  "tableLockTextNotExecuted": [
     {
       "file": "backend/__tests__/security-attack-simulation.test.mjs",
       "texts": ["\"'; DROP TABLE users; --\","],
@@ -1328,6 +1376,11 @@
         "backend/services/jobs/careerTotalsFoldJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
+    },
+    {
+      "name": "gaveWayToOtherWork",
+      "files": ["backend/modules/leaderboards/services/careerTotals.mjs"],
+      "reason": "Equoria-yaagy.7: gaveWayToOtherWork(error): says whether a database error means that something else was in the way. It reads the error it is given and nothing else."
     },
     {
       "name": "lockCareerTotalsMarkTx",

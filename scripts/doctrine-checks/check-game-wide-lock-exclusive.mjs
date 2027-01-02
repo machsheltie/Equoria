@@ -63,7 +63,23 @@
  *      table lock and no barrier file needs a pragma of its own. A line that
  *      only sends such text as data (an SQL-injection payload) is pinned, with
  *      its exact text and reason, in the allowlist's tableLockTextNotExecuted.
- *      A none file is held to rule 6 instead (it cannot load the database).
+ *      A none file is held to rule 6 instead (it cannot load the database);
+ *   8. is shared but reaches a table lock the live game takes itself, on a
+ *      schedule. Such a line is run, so it is never pinned as text: it stands
+ *      in the allowlist's liveTableLocks, with the function that holds it, the
+ *      entry points that run it, the reason, and how long it may hold the
+ *      table (at most longestLiveTableLockMs, tied to the code line that sets
+ *      the limit). Nearly every suite loads the module through the app and
+ *      never runs the lock, so loading it is no reach. Naming is: every line
+ *      that names the function or an entry point, in the lock's own file and in
+ *      each live file that passes it on, is pinned in namedAt with its exact
+ *      text. Any other line that names one (a call, an import, a re-export, a
+ *      new name for it, a quoted key), in the test file or in any module its
+ *      closure reaches, counts as the table lock itself under rule 7. So does a
+ *      cron registry job run or a scheduler start in a test helper, since that
+ *      can run the scheduled job. A line in live code that is not pinned makes
+ *      every suite that loads it fail until it is declared; a test file or
+ *      helper can never be declared.
  *
  * And, over the cron service itself (checkCronCatalog): every job's run in the
  * registry (backend/services/jobs/index.mjs), every CronJobService method, every
@@ -133,7 +149,8 @@
  * a call is the entry point's name followed by `(`. A route held in a constant
  * (`const RUN = \`${staffApi}/payroll/grooms/run\``) counts at the constant and
  * at every reference to it. A call routed through a helper module the test
- * imports is not seen; keep all-row runs in the test file itself.
+ * imports is not seen, but for the table locks of rules 7 and 8; keep all-row
+ * runs in the test file itself.
  *
  * Auto-runs via scripts/doctrine-checks/run-all.sh by file-name pattern.
  */
@@ -1039,23 +1056,136 @@ export function findTableLockStatements(source) {
     .map(([line, { statement }]) => ({ line, statement, text: lineText(source, line) }));
 }
 
+/** The longest a live table lock (rule 8) may say it holds a table. */
+export const longestLiveTableLockMs = 5_000;
+
+/** A test file, or a module only tests load. */
+const isTestSide = (rel) => isTestFile(rel) || /(?:^|\/)(?:__tests__|tests)\//.test(rel);
+
+/**
+ * Every line of one source file that names one of `names` in code: as an
+ * identifier, or as a quoted key at a computed access. Comments, strings and
+ * test titles do not count. [{ line, name, text }], one item per line.
+ */
+export function findNamedLines(source, names) {
+  const code = blankComments(source, { strings: true });
+  const real = blankComments(source);
+  const byLine = new Map();
+  for (const name of names) {
+    const id = escapeRe(name);
+    const hits = [
+      ...code.matchAll(new RegExp(`(?<![\\w$])${id}(?![\\w$])`, 'g')),
+      ...real.matchAll(new RegExp(`\\[\\s*(['"\`])${id}\\1\\s*\\]`, 'g')),
+    ];
+    for (const m of hits) {
+      const line = lineOf(code, m.index);
+      if (!byLine.has(line)) byLine.set(line, { line, name, text: lineText(source, line) });
+    }
+  }
+  return [...byLine.values()].sort((a, b) => a.line - b.line);
+}
+
+/**
+ * What is wrong with the liveTableLocks entries against the code under `root`:
+ * [{ file, message }]. The lock line stands in the function the entry names,
+ * the limit line is there and says what the entry says, and every entry point
+ * is a catalogued all-row entry point (so rule 1 sees a direct call).
+ */
+function liveTableLockProblems(root, entries) {
+  const problems = [];
+  for (const entry of entries) {
+    const fail = (message) =>
+      problems.push({ file: entry.file, message: `liveTableLocks entry: ${message}` });
+    for (const name of entry.entryPoints) {
+      if (!allRowEntryPoints.includes(name)) {
+        fail(`${name} is not in allRowEntryPoints`);
+      }
+    }
+    const abs = path.join(root, entry.file);
+    if (!fs.existsSync(abs)) {
+      fail('the file does not exist');
+      continue;
+    }
+    const source = fs.readFileSync(abs, 'utf8');
+    const code = blankComments(source, { strings: true });
+    for (const { line, text } of findTableLockStatements(source)) {
+      if (!entry.texts.includes(text)) continue;
+      const before = code.split('\n').slice(0, line).join('\n');
+      const holder = [
+        ...before.matchAll(/^(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$]+)/gm),
+      ].pop();
+      if (holder?.[1] !== entry.function) {
+        fail(`the lock line stands in ${holder?.[1] ?? 'no function'}, not in ${entry.function}`);
+      }
+    }
+    const limit = blankComments(source)
+      .split('\n')
+      .find((text) => text.trim() === entry.holdLimitText);
+    if (limit === undefined) {
+      fail(`no line of the file is its holdLimitText ${JSON.stringify(entry.holdLimitText)}`);
+    } else if (
+      !(limit.replace(/(?<=\d)_(?=\d)/g, '').match(/\d+/g) ?? []).includes(
+        String(entry.holdsAtMostMs)
+      )
+    ) {
+      fail(`its holdLimitText does not say ${entry.holdsAtMostMs}`);
+    }
+  }
+  return problems;
+}
+
 /**
  * The table-lock reach of the test files under `root`: which files issue a
  * table-lock statement themselves or through any module their static import
  * closure reaches (helpers, services, scripts; packages are not entered).
  * Lines pinned in the allowlist's tableLockTextNotExecuted (text a test sends
- * as data, never runs) do not count. Returns { reachOf(abs) -> null |
- * { chain, line, statement }, unusedPins: [{ entry, texts }] }; call
+ * as data, never runs) do not count. The lines of `live` (liveTableLocks) do
+ * not count where they stand; an undeclared line that names one of their
+ * functions does (rule 8). Returns { reachOf(abs) -> null |
+ * { chain, line, statement }, unusedPins: [{ entry, texts, list }] }; call
  * reachOf for every file before reading unusedPins.
  */
-export function tableLockReach(root = repoRoot, pins = []) {
+export function tableLockReach(root = repoRoot, textPins = [], live = []) {
+  const pins = [
+    ...textPins.map((entry) => ({ ...entry, list: 'tableLockTextNotExecuted' })),
+    ...live.map(({ file, texts }) => ({ file, texts, list: 'liveTableLocks' })),
+  ];
   const unmatched = new Map(pins.map((entry) => [entry, [...entry.texts]]));
+  const watched = live.map((entry) => ({
+    names: [entry.function, ...entry.entryPoints],
+    unnamed: new Map(entry.namedAt.map(({ file, texts }) => [file, [...texts]])),
+  }));
+  /** The lines of a file that reach a live table lock and are not declared. */
+  const liveReachesOf = (rel, source) => {
+    const found = [];
+    for (const { names, unnamed } of watched) {
+      for (const { line, name, text } of findNamedLines(source, names)) {
+        const texts = unnamed.get(rel) ?? [];
+        const at = texts.indexOf(text);
+        if (at >= 0) {
+          texts.splice(at, 1);
+        } else {
+          found.push({ line, statement: `the live table lock behind ${name}`, text });
+        }
+      }
+    }
+    // A test file's own registry run or scheduler start is rule 1's.
+    if (watched.length > 0 && isTestSide(rel) && !isTestFile(rel)) {
+      for (const { entryPoint, line, text } of findAllRowCallSites(source)) {
+        if (entryPoint === registryRunEntryPoint || entryPoint === schedulerStartEntryPoint) {
+          found.push({ line, statement: `a live table lock through a ${entryPoint}`, text });
+        }
+      }
+    }
+    return found;
+  };
   const relOf = (abs) => path.relative(root, abs).split(path.sep).join('/');
   const statementsCache = new Map();
   const statementsOf = (abs) => {
     if (!statementsCache.has(abs)) {
       const rel = relOf(abs);
-      const found = findTableLockStatements(fs.readFileSync(abs, 'utf8')).filter((s) => {
+      const source = fs.readFileSync(abs, 'utf8');
+      const found = findTableLockStatements(source).filter((s) => {
         for (const entry of pins) {
           if (entry.file !== rel) continue;
           const texts = unmatched.get(entry);
@@ -1067,7 +1197,11 @@ export function tableLockReach(root = repoRoot, pins = []) {
         }
         return true;
       });
-      statementsCache.set(abs, found);
+      found.push(...liveReachesOf(rel, source));
+      statementsCache.set(
+        abs,
+        found.sort((a, b) => a.line - b.line)
+      );
     }
     return statementsCache.get(abs);
   };
@@ -1126,9 +1260,21 @@ export function tableLockReach(root = repoRoot, pins = []) {
         const abs = path.join(root, entry.file);
         if (fs.existsSync(abs)) statementsOf(abs);
       }
-      return [...unmatched.entries()]
+      const unnamed = [];
+      for (const entry of live) {
+        for (const { file } of entry.namedAt) {
+          const abs = path.join(root, file);
+          if (fs.existsSync(abs)) statementsOf(abs);
+        }
+      }
+      for (const entry of watched) {
+        for (const [file, texts] of entry.unnamed) {
+          unnamed.push([{ file, list: 'liveTableLocks namedAt' }, texts]);
+        }
+      }
+      return [...unmatched.entries(), ...unnamed]
         .filter(([, texts]) => texts.length > 0)
-        .map(([entry, texts]) => ({ entry, texts }));
+        .map(([entry, texts]) => ({ entry, texts, list: entry.list }));
     },
   };
 }
@@ -2055,6 +2201,30 @@ export function loadAllowlist(file = allowlistPath) {
       );
     }
   }
+  const isText = (text) => typeof text === 'string' && text !== '' && text.trim() === text;
+  const areTexts = (texts) => Array.isArray(texts) && texts.length > 0 && texts.every(isText);
+  const isLiveFile = (file) => isText(file) && !isTestSide(file);
+  const liveTableLocks = raw.liveTableLocks ?? [];
+  for (const entry of liveTableLocks) {
+    if (
+      !isLiveFile(entry.file) ||
+      !hasReason(entry) ||
+      !areTexts(entry.texts) ||
+      !isText(entry.function) ||
+      !areTexts(entry.entryPoints) ||
+      !Array.isArray(entry.namedAt) ||
+      entry.namedAt.length === 0 ||
+      entry.namedAt.some(({ file, texts }) => !isLiveFile(file) || !areTexts(texts)) ||
+      !Number.isInteger(entry.holdsAtMostMs) ||
+      entry.holdsAtMostMs < 1 ||
+      entry.holdsAtMostMs > longestLiveTableLockMs ||
+      !isText(entry.holdLimitText)
+    ) {
+      throw new Error(
+        `${label}: a liveTableLocks entry needs its live file (never a test file or helper), a reason, the exact trimmed text of the lock line in texts, the function that holds it, its entryPoints, every line that names one of them in namedAt, holdsAtMostMs (1 to ${longestLiveTableLockMs}) and the line that sets it in holdLimitText: ${JSON.stringify(entry)}`
+      );
+    }
+  }
   const pure = raw.cronModulesWithoutDatabase ?? { reason: 'none listed', modules: [] };
   if (
     !hasReason(pure) ||
@@ -2065,7 +2235,15 @@ export function loadAllowlist(file = allowlistPath) {
       `${label}: cronModulesWithoutDatabase needs a reason and a list of module paths: ${JSON.stringify(pure)}`
     );
   }
-  return { calls, exclusive, cronNames, cronModules: pure.modules, routes, tableLockText };
+  return {
+    calls,
+    exclusive,
+    cronNames,
+    cronModules: pure.modules,
+    routes,
+    tableLockText,
+    liveTableLocks,
+  };
 }
 
 /**
@@ -2088,7 +2266,11 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
   const unmatchedTexts = new Map(
     allowlist.calls.filter((e) => Array.isArray(e.calls)).map((e) => [e, [...e.calls]])
   );
-  const tableLocks = tableLockReach(root, allowlist.tableLockText ?? []);
+  const liveTableLocks = allowlist.liveTableLocks ?? [];
+  const tableLocks = tableLockReach(root, allowlist.tableLockText ?? [], liveTableLocks);
+  for (const { file, message } of liveTableLockProblems(root, liveTableLocks)) {
+    violations.push({ file, line: 0, kind: 'liveTableLock', message });
+  }
 
   for (const abs of testFiles.sort()) {
     const file = path.relative(root, abs).split(path.sep).join('/');
@@ -2220,14 +2402,14 @@ export function scanGameWideLock(root = repoRoot, allowlist = loadAllowlist()) {
       });
     }
   }
-  for (const { entry, texts } of tableLocks.unusedPins) {
+  for (const { entry, texts, list } of tableLocks.unusedPins) {
     violations.push({
       file: entry.file,
       line: 0,
       kind: 'staleAllowlist',
-      message: `tableLockTextNotExecuted entry pins text that matches no table-lock statement line: ${texts
-        .map((t) => JSON.stringify(t))
-        .join(', ')}`,
+      message: `${list} entry pins text that matches no ${
+        list === 'liveTableLocks namedAt' ? 'line that names the lock' : 'table-lock statement line'
+      }: ${texts.map((t) => JSON.stringify(t)).join(', ')}`,
     });
   }
   return { violations, files };
