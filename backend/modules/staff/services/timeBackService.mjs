@@ -119,6 +119,8 @@ const jobEffects = Object.freeze({
   prestigeRankCatchUp:
     'Horses may have been given Prestige ranks they had already earned, and players Laurel Gold for new ranks.',
   breederStandings: 'Breeders may have been given a standing in a breed.',
+  careerTotalsFold:
+    'Show results were added to the stored career totals. No horse or player changed.',
   membershipTokens: 'Premium members may have been given their monthly tokens.',
   hallOfFameRounds: 'Hall of Fame rounds were decided.',
   riderHallOfFame: 'A retired rider may have been chosen for the rider Hall of Fame.',

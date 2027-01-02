@@ -140,6 +140,13 @@
   ],
   "tableLockTextNotExecuted": [
     {
+      "file": "backend/modules/leaderboards/services/careerTotals.mjs",
+      "texts": [
+        "await tx.$executeRaw`LOCK TABLE \"competition_results\" IN SHARE ROW EXCLUSIVE MODE`;"
+      ],
+      "reason": "Equoria-yaagy.7: only foldCareerTotals runs it, for a moment. Nearly every suite loads this module through the app and never folds; one that does calls foldCareerTotals, rebuildCareerTotals or runCareerTotalsFold, which are catalogued as all-row entry points, so it must be exclusive."
+    },
+    {
       "file": "backend/__tests__/security-attack-simulation.test.mjs",
       "texts": ["\"'; DROP TABLE users; --\","],
       "reason": "An SQL-injection payload the suite sends as a registration email and expects refused; the test never runs it."
@@ -1317,9 +1324,15 @@
         "backend/services/jobs/breederStandingJob.mjs",
         "backend/services/jobs/membershipTokensJob.mjs",
         "backend/services/jobs/riderHallOfFameJob.mjs",
-        "backend/services/jobs/majorEventsJob.mjs"
+        "backend/services/jobs/majorEventsJob.mjs",
+        "backend/services/jobs/careerTotalsFoldJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
+    },
+    {
+      "name": "lockCareerTotalsMarkTx",
+      "files": ["backend/modules/leaderboards/services/careerTotals.mjs"],
+      "reason": "Equoria-yaagy.7: lockCareerTotalsMarkTx(tx): locks and reads the one row of careerTotalsMark and changes nothing. The game-wide pass is foldCareerTotals, catalogued on its own."
     },
     {
       "name": "judgeBreederStandings",

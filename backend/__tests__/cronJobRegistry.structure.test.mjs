@@ -46,6 +46,7 @@ import { runMonthlyPresidentVotes } from '../services/jobs/monthlyPresidentVotes
 import { runMembershipTokens } from '../services/jobs/membershipTokensJob.mjs';
 import { runRiderHallOfFame } from '../services/jobs/riderHallOfFameJob.mjs';
 import { runMajorEvents } from '../services/jobs/majorEventsJob.mjs';
+import { runCareerTotalsFold } from '../services/jobs/careerTotalsFoldJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -201,6 +202,9 @@ const expectedJobs = [
     lockKey: 'cronJobService:majorEvents',
     deadlineMs: 25 * 60 * 60 * 1000,
   },
+  // Equoria-yaagy.7: adds new show results to the career totals, 05:57 and 17:57 Eastern (minute 57
+  // is free in every hour), appended last.
+  { jobName: 'careerTotalsFold', schedule: '57 5,17 * * *', deadlineMs: 13 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -293,6 +297,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       membershipTokens: runMembershipTokens,
       riderHallOfFame: runRiderHallOfFame,
       majorEvents: runMajorEvents,
+      careerTotalsFold: runCareerTotalsFold,
     };
 
     for (const job of cronJobRegistry) {

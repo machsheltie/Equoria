@@ -170,6 +170,10 @@ export const gameWideLockModes = ['shared', 'exclusive', 'none'];
  * test calls (directly or as a cronJobService method).
  */
 export const allRowEntryPoints = [
+  // Equoria-yaagy.7: the career totals of every player and horse; takes the results table.
+  'foldCareerTotals',
+  'rebuildCareerTotals',
+  'runCareerTotalsFold',
   // Foaling: every overdue mare.
   'runFoalingJob',
   'runFoalingJobScheduled',

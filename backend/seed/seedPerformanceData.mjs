@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import prisma from '../../packages/database/prismaClient.mjs';
 import bcrypt from 'bcryptjs';
 import logger from '../utils/logger.mjs';
+import { recountCareerTotalsTx } from '../modules/leaderboards/index.mjs';
 
 // Shared horse starter-stats service — the SAME generator the production
 // store-purchase path uses. Per-breed mean+stdDev with Box-Muller; clamped
@@ -438,6 +439,96 @@ async function seedPerformanceTrainingSessions() {
   return sessions.length;
 }
 
+/** The other players, and their horses, with a result the cleanup below deletes. */
+async function othersOnPerformanceResults() {
+  const perftest = { email: { startsWith: 'perftest' } };
+  const results = await prisma.competitionResult.findMany({
+    where: { OR: [{ horse: { user: perftest } }, { show: { hostUser: perftest } }] },
+    select: { entrantUserId: true, horseId: true },
+  });
+  return {
+    playerIds: [...new Set(results.map(r => r.entrantUserId).filter(id => id !== null))],
+    horseIds: [...new Set(results.map(r => r.horseId))],
+  };
+}
+
+/** Deletes what an earlier run made, and counts the career totals it touched again. */
+async function cleanPerformanceData() {
+  // Clean existing performance test data
+  logger.info('🧹 Cleaning existing performance test data...');
+  // CompetitionResult has no direct `user` relation — only `horse` and
+  // `show`. Reach the user via horse.user, matching the trainingLog clean
+  // immediately below. (Equoria-3iyk Phase 1c — schema drift from a
+  // previous refactor that removed CompetitionResult.userId.)
+  const others = await othersOnPerformanceResults();
+  await prisma.competitionResult.deleteMany({
+    where: {
+      horse: {
+        user: {
+          email: {
+            startsWith: 'perftest',
+          },
+        },
+      },
+    },
+  });
+
+  await prisma.trainingLog.deleteMany({
+    where: {
+      horse: {
+        user: {
+          email: {
+            startsWith: 'perftest',
+          },
+        },
+      },
+    },
+  });
+
+  await prisma.groom.deleteMany({
+    where: {
+      user: {
+        email: {
+          startsWith: 'perftest',
+        },
+      },
+    },
+  });
+
+  await prisma.horse.deleteMany({
+    where: {
+      user: {
+        email: {
+          startsWith: 'perftest',
+        },
+      },
+    },
+  });
+
+  // Show's user relation is `hostUser` (FK: hostUserId), not `host`.
+  // Equoria-3iyk Phase 1c (continuation of competitionResult fix).
+  await prisma.show.deleteMany({
+    where: {
+      hostUser: {
+        email: {
+          startsWith: 'perftest',
+        },
+      },
+    },
+  });
+
+  await prisma.user.deleteMany({
+    where: {
+      email: {
+        startsWith: 'perftest',
+      },
+    },
+  });
+
+  // The stored career totals still hold the deleted results (Equoria-yaagy.7).
+  await prisma.$transaction(tx => recountCareerTotalsTx(tx, others), { timeout: 60_000 });
+}
+
 /**
  * Main performance data seeding function
  */
@@ -451,75 +542,7 @@ async function seedPerformanceData() {
     // (Equoria-cfg6q): run `npm run seed:breeds` first.
     assertBreedProfilesLoaded(await preloadBreedProfiles(prisma));
 
-    // Clean existing performance test data
-    logger.info('🧹 Cleaning existing performance test data...');
-    // CompetitionResult has no direct `user` relation — only `horse` and
-    // `show`. Reach the user via horse.user, matching the trainingLog clean
-    // immediately below. (Equoria-3iyk Phase 1c — schema drift from a
-    // previous refactor that removed CompetitionResult.userId.)
-    await prisma.competitionResult.deleteMany({
-      where: {
-        horse: {
-          user: {
-            email: {
-              startsWith: 'perftest',
-            },
-          },
-        },
-      },
-    });
-
-    await prisma.trainingLog.deleteMany({
-      where: {
-        horse: {
-          user: {
-            email: {
-              startsWith: 'perftest',
-            },
-          },
-        },
-      },
-    });
-
-    await prisma.groom.deleteMany({
-      where: {
-        user: {
-          email: {
-            startsWith: 'perftest',
-          },
-        },
-      },
-    });
-
-    await prisma.horse.deleteMany({
-      where: {
-        user: {
-          email: {
-            startsWith: 'perftest',
-          },
-        },
-      },
-    });
-
-    // Show's user relation is `hostUser` (FK: hostUserId), not `host`.
-    // Equoria-3iyk Phase 1c (continuation of competitionResult fix).
-    await prisma.show.deleteMany({
-      where: {
-        hostUser: {
-          email: {
-            startsWith: 'perftest',
-          },
-        },
-      },
-    });
-
-    await prisma.user.deleteMany({
-      where: {
-        email: {
-          startsWith: 'perftest',
-        },
-      },
-    });
+    await cleanPerformanceData();
 
     // Seed performance test data
     await seedPerformanceUsers();
@@ -553,4 +576,4 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     });
 }
 
-export { seedPerformanceData, seedPerformanceHorses };
+export { cleanPerformanceData, seedPerformanceData, seedPerformanceHorses };

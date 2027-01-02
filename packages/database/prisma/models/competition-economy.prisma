@@ -584,3 +584,52 @@ model HorseMonthlyTotal {
   @@index([horseId])
   @@map("horse_monthly_totals")
 }
+
+/// Equoria-yaagy.7: a player's shows entered and first places over their whole career, as the
+/// player who entered (CompetitionResult.entrantUserId). Holds the results up to
+/// CareerTotalsMark.lastResultId; newer ones are still to be added. Only careerTotals.mjs writes
+/// this table and the three below. A result that names no entrant is not in it.
+model PlayerCareerTotal {
+  playerId String @id
+  wins     Int
+  shows    Int
+  player   User   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("playerCareerTotals")
+}
+
+/// Equoria-yaagy.7: the prizes one player won with one horse, to the cent, and the part of them won
+/// since Horse.totalEarnings takes in prizes (earningsTrackedSince, boardRecords.mjs).
+model HorseEntrantPrize {
+  horseId       Int
+  entrantUserId String
+  amount        Decimal @db.Decimal(14, 2)
+  sinceTracked  Decimal @db.Decimal(14, 2)
+  horse         Horse   @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  entrant       User    @relation(fields: [entrantUserId], references: [id], onDelete: Cascade)
+
+  @@id([horseId, entrantUserId])
+  @@index([entrantUserId])
+  @@map("horseEntrantPrizes")
+}
+
+/// Equoria-yaagy.7: the horse side of PlayerCareerTotal, whoever entered it.
+model HorseCareerTotal {
+  horseId Int   @id
+  wins    Int
+  shows   Int
+  horse   Horse @relation(fields: [horseId], references: [id], onDelete: Cascade)
+
+  /// The win % boards read only horses with enough shows.
+  @@index([shows])
+  @@map("horseCareerTotals")
+}
+
+/// Equoria-yaagy.7: one row (id 1, made by the migration): the last result the three career tables
+/// hold. Moved in the transaction that adds the results.
+model CareerTotalsMark {
+  id           Int @id @default(1)
+  lastResultId Int @default(0)
+
+  @@map("careerTotalsMark")
+}

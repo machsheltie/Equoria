@@ -21,7 +21,7 @@ const noRecord = Prisma.sql`0 AS "wins", 0 AS "shows"`;
 // (createdAt) before this instant is taken as never having reached the stored
 // figure. (The legacy instant path, retired 2026-07-08, did add its prizes, but its
 // rows cannot be told apart from the nightly executor's rows of that time.)
-const earningsTrackedSince = '2026-10-23 09:11:30';
+export const earningsTrackedSince = '2026-10-23 09:11:30';
 
 // The player a result belongs to (owner ruling q256, Equoria-r9q06, Equoria-ltzro):
 // the player who entered the show, so selling a horse never moves its past results

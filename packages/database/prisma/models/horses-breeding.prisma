@@ -164,6 +164,8 @@ model Horse {
   birthCardsSeen          HorseBirthCardSeen[]
   birthShade              HorseBirthShade?
   monthlyTotals           HorseMonthlyTotal[]
+  careerTotal             HorseCareerTotal?
+  entrantPrizes           HorseEntrantPrize[]
   traitHistoryLogs        TraitHistoryLog[]
   groomHorseSynergies     GroomHorseSynergy[]
   groomAssignmentLogs     GroomAssignmentLog[]
@@ -199,6 +201,8 @@ model Horse {
   hallOfFameInduction     HallOfFameInduction?
 
   @@index([userId])
+  /// Equoria-yaagy.7: the career earnings of every owner, read from this index alone.
+  @@index([userId, id, totalEarnings])
   @@index([customBarnId])
   @@index([breedId])
   /// Equoria-y3nia: the Overall horse points and earnings boards.

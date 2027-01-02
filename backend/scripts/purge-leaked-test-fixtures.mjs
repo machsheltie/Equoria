@@ -63,6 +63,7 @@ import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
 import { purgeFixtureWeeklyTasksTx } from '../modules/events/index.mjs';
 import { lockJobHoldTx } from '../modules/staff/index.mjs';
+import { lockCareerTotalsMarkTx, recountCareerTotalsTx } from '../modules/leaderboards/index.mjs';
 
 /** The purge did not run; the message is for the person running it. Nothing was deleted. */
 class PurgeRefusedError extends Error {}
@@ -303,7 +304,9 @@ async function executeScopedPurge(userIds, horseIds) {
   await prisma.$transaction(async tx => {
     // Never beside a nightly job or a time-back (Equoria-cv50k). Must be the first statement.
     await excludeJobsOrRefuseTx(tx);
-    // Then the accounts, before any other row (Equoria-cv50k). Deleting a horse writes to its
+    // No fold of the career totals beside it either; before any lock a fold could want.
+    await lockCareerTotalsMarkTx(tx);
+    // Then the accounts, before any other player's row (Equoria-cv50k). Deleting a horse writes to its
     // stud requests, and ending a request holds the account it tells while it waits for the request.
     await lockTestAccountsOrRefuseTx(tx, userIds);
     // The horses were collected before this transaction; one may have been sold, bought or born since.
@@ -394,9 +397,20 @@ async function executeScopedPurge(userIds, horseIds) {
         where: { id: { in: horseIds }, sireId: { in: horseIds } },
         data: { sireId: null },
       });
+      // The results go with the horses, also those another player entered before a sale: that
+      // player's career totals are counted again (Equoria-yaagy.7).
+      const otherEntrants = await tx.competitionResult.findMany({
+        where: { horseId: { in: horseIds }, entrantUserId: { not: null, notIn: userIds } },
+        distinct: ['entrantUserId'],
+        select: { entrantUserId: true },
+      });
       // Horse children (competitionResults, trainingLogs, foalDevelopment,
       // horseXpEvents, trait logs, groom*) are onDelete: Cascade.
       await tx.horse.deleteMany({ where: { id: { in: horseIds } } });
+      if (otherEntrants.length > 0) {
+        const playerIds = otherEntrants.map(({ entrantUserId }) => entrantUserId);
+        await recountCareerTotalsTx(tx, { playerIds });
+      }
     }
 
     // ── Custom barns (userId is Restrict; Equoria-zo8qx) ─────────────────────
