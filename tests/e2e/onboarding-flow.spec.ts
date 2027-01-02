@@ -387,4 +387,83 @@ test.describe('Onboarding Flow', () => {
     // Progress now reflects step 2
     await expect(progressbar).toHaveAttribute('aria-valuenow', '2');
   });
+
+  /**
+   * Equoria-4zu7n: the ring round the button a tour card means was drawn only by
+   * its animation, so both reduced-motion settings left nothing there. Each card
+   * is read with motion allowed, with the device's setting, and with the game's
+   * own switch (the root attribute DisplayPreferencesApplier writes).
+   */
+  test('every tour ring stands still and stays visible with reduced motion', async ({ page }) => {
+    test.setTimeout(240000);
+    await registerFreshPlayer(page);
+    await page.locator('[data-testid="onboarding-next"]').click();
+    const breeds = page.locator('[data-testid="breed-selector"]');
+    await breeds
+      .locator('[role="radiogroup"][aria-label="Horse breeds"] [role="radio"][data-breed-option]')
+      .first()
+      .click();
+    await breeds.getByRole('button', { name: /Mare/i }).click();
+    await page.locator('[data-testid="horse-name-input"]').fill('Still Ring');
+    await page.locator('[data-testid="onboarding-next"]').click();
+    await expect(page.locator('h1')).toContainText("You're Ready!", { timeout: 10000 });
+    await page.locator('[data-testid="onboarding-next"]').click();
+    const welcome = page.getByRole('dialog', { name: /^Welcome .+!$/ });
+    await welcome.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.waitForURL(/\/news$/, { timeout: 15000 });
+
+    const targets = [
+      'bank-claim-button',
+      'world-hub-explore',
+      'farrier-book-button',
+      'feed-shop-purchase-button',
+      'vet-book-button',
+      'rider-hire-button',
+      'groom-hire-button',
+      'training-start-button',
+      'competition-enter-button',
+    ];
+    const ring = page.locator('[style*="onboarding-ring-pulse"]');
+    const readRing = () =>
+      ring.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { animation: style.animationName, shadow: style.boxShadow };
+      });
+    const ringed: string[] = [];
+
+    for (const [index, target] of targets.entries()) {
+      await expect(page.getByText(new RegExp(`^Step ${index + 1} (of|/) 10$`))).toBeVisible({
+        timeout: 15000,
+      });
+      const goThere = page.getByRole('button', { name: /^Go to / });
+      if (await goThere.isVisible()) await goThere.click();
+      await page.waitForLoadState('networkidle');
+
+      // A page that fills in late gets its ring at the next resize or scroll.
+      if ((await page.locator(`[data-onboarding-target="${target}"]`).count()) > 0) {
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await expect(ring, `${target}: no ring`).toBeVisible();
+        ringed.push(target);
+
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        expect((await readRing()).animation, target).toBe('onboarding-ring-pulse');
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const device = await readRing();
+        expect(device.animation, `${target}: device setting`).toBe('none');
+        expect(device.shadow, `${target}: device setting`).toContain('0px 0px 0px 3px');
+
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
+        const gameSwitch = await readRing();
+        await page.evaluate(() => delete document.documentElement.dataset.reducedMotion);
+        expect(gameSwitch.animation, `${target}: game switch`).toBe('none');
+        expect(gameSwitch.shadow, `${target}: game switch`).toContain('0px 0px 0px 3px');
+      }
+
+      await page.getByRole('button', { name: /^Next/ }).click();
+    }
+
+    expect(ringed, 'the tour must have shown rings to check').toContain('bank-claim-button');
+  });
 });
