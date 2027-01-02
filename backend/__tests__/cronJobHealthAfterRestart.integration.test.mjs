@@ -9,14 +9,14 @@
  *     that finish, not 'never-run';
  *   - a job whose last success is 9 days old is stale, with that finish shown;
  *   - a job with no success anywhere stays 'never-run' and stale;
- *   - error/skip rows (late starts included) never count as a successful finish,
- *     so they do not move the deadline;
- *   - Equoria-cmuj7: the status and last finish shown are those of the newest
- *     finished run, success or not, as before the restart. A late start that
- *     never ran ('skipped-late') is not a run; this process's own run wins;
+ *   - error/skip rows (late starts included) never count as a finish;
  *   - one deadline for both (Q-DESK-938 A): the schedule's interval plus grace,
  *     so the page says stale exactly when the alert fires, for every job;
- *   - a job seen fresh clears the alert debounce, so the next real miss alerts.
+ *   - a job seen fresh clears the alert debounce, so the next real miss alerts;
+ *   - Equoria-cmuj7: when this process has not run the job, `latestRun` is the
+ *     run on record that finished last, success or not, for the page to show.
+ *     A late start that never ran ('skipped-late') is not a run. `status` and
+ *     `lastFinishedAt` keep their meaning above.
  *
  * Real DB (the private lane database) and the real CronJobMonitor. The clock is
  * controlled through the `now` argument. The jobs are the real registry jobs.
@@ -129,9 +129,7 @@ describe('Equoria-kjzys: job-health snapshot after a restart', () => {
     monitor.staleAlertState.delete(jobName);
     const alerted = monitor.evaluateStaleAlerts(health, nowDate);
     expect(alerted.map(a => a.jobName)).toEqual([jobName]);
-    // Equoria-cmuj7: lastFinishedAt is now the failed run's; the alert's finish is
-    // the last success.
-    expect(alerted[0].lastFinishedAt).toBe(health.jobs[jobName].lastSuccessAt);
+    expect(alerted[0].lastFinishedAt).toBe(health.jobs[jobName].lastFinishedAt);
   });
 
   it('a job seen fresh clears the alert debounce so a later real miss alerts again', async () => {
@@ -197,13 +195,14 @@ describe('Equoria-kjzys: job-health snapshot after a restart', () => {
     expect([...monitor.staleAlertState.keys()]).toEqual([jobName]);
   });
 
-  describe('Equoria-cmuj7: the latest run, not the latest success, is what the page shows', () => {
+  describe('Equoria-cmuj7: latestRun is how the latest run ended, for the page', () => {
     const ago = ms => new Date(nowDate.getTime() - ms);
     const read = async (monitor = new CronJobMonitor()) =>
       (await monitor.getHealthWithHistory([jobName], { now: nowDate })).jobs[jobName];
+    const shown = (status, finishedAt) => ({ status, lastFinishedAt: finishedAt.toISOString() });
 
     it.each(['error', 'skipped-held', 'skipped-locked'])(
-      'shows a %s run that came after a success, and keeps the deadline on the success',
+      'gives a %s run that came after a success, and leaves the success fields alone',
       async status => {
         await clearHistory();
         await recordRun(ago(2 * dayMs));
@@ -211,83 +210,70 @@ describe('Equoria-kjzys: job-health snapshot after a restart', () => {
 
         const block = await read();
 
-        expect(block.status).toBe(status);
-        expect(block.lastFinishedAt).toBe(ago(hourMs).toISOString());
+        expect(block.latestRun).toEqual(shown(status, ago(hourMs)));
+        expect(block.status).toBe('success');
+        expect(block.lastFinishedAt).toBe(ago(2 * dayMs).toISOString());
         expect(block.lastSuccessAt).toBe(ago(2 * dayMs).toISOString());
         expect(block.stale).toBe(false);
       },
     );
 
-    it('shows a failed run of a job that has never succeeded, still overdue', async () => {
+    it('gives the failed run of a job that has never succeeded, still overdue', async () => {
       await clearHistory();
       await recordRun(ago(hourMs), 'error');
 
       const block = await read();
 
-      expect(block.status).toBe('error');
-      expect(block.lastFinishedAt).toBe(ago(hourMs).toISOString());
-      expect(block.lastSuccessAt).toBeNull();
+      expect(block.latestRun).toEqual(shown('error', ago(hourMs)));
+      expect(block.status).toBe('never-run');
       expect(block.stale).toBe(true);
+    });
+
+    it('gives none for a job with no run on record', async () => {
+      await clearHistory();
+
+      expect((await read()).latestRun).toBeNull();
     });
 
     it('does not take a late start that never ran for the latest run', async () => {
       await clearHistory();
-      await recordRun(ago(2 * dayMs));
-      await recordRun(ago(hourMs), 'skipped-late');
-
-      const block = await read();
-
-      expect(block.status).toBe('success');
-      expect(block.lastFinishedAt).toBe(ago(2 * dayMs).toISOString());
-    });
-
-    it('finds the latest run behind more late starts than the recent-runs list holds', async () => {
-      await clearHistory();
-      await recordRun(ago(10 * hourMs), 'error');
+      await recordRun(ago(2 * dayMs), 'error');
       for (let i = 1; i <= 6; i += 1) {
         await recordRun(ago(i * hourMs), 'skipped-late');
       }
 
-      const block = await read();
-
-      expect(block.status).toBe('error');
-      expect(block.lastFinishedAt).toBe(ago(10 * hourMs).toISOString());
+      expect((await read()).latestRun).toEqual(shown('error', ago(2 * dayMs)));
     });
 
-    it('shows a run still going in this process over the failed one on record', async () => {
+    it('takes the run that finished last when two runs overlapped', async () => {
       await clearHistory();
-      await recordRun(ago(2 * dayMs));
-      await recordRun(ago(hourMs), 'error');
-      const monitor = new CronJobMonitor();
-      monitor.recordHeartbeat(jobName, { startedAt: ago(minuteMs), status: 'running' });
-
-      const block = await read(monitor);
-
-      expect(block.status).toBe('running');
-      expect(block.lastStartedAt).toBe(ago(minuteMs).toISOString());
-      expect(block.lastFinishedAt).toBeNull();
-    });
-
-    it.each([
-      ['success', 'error'],
-      ['error', 'success'],
-    ])("shows this process's newer %s over an older %s on record", async (live, recorded) => {
-      await clearHistory();
-      await recordRun(ago(2 * hourMs), recorded);
-      const monitor = new CronJobMonitor();
-      monitor.recordHeartbeat(jobName, {
-        startedAt: ago(2 * minuteMs),
-        finishedAt: ago(minuteMs),
-        status: live,
+      // The long run started first and finished after the one that was turned away.
+      const long = await prisma.cronRunLog.create({
+        data: { jobName, startedAt: ago(2 * hourMs), finishedAt: ago(minuteMs), status: 'success' },
       });
+      createdIds.push(long.id);
+      await recordRun(ago(hourMs), 'skipped-locked');
 
-      const block = await read(monitor);
-
-      expect(block.status).toBe(live);
-      expect(block.lastFinishedAt).toBe(ago(minuteMs).toISOString());
+      expect((await read()).latestRun).toEqual(shown('success', ago(minuteMs)));
     });
 
-    it('reads the same after a restart as before it when a real run failed', async () => {
+    it.each(['running', 'success', 'error'])(
+      'gives none while this process has its own %s run, which the page shows',
+      async status => {
+        await clearHistory();
+        await recordRun(ago(hourMs), 'skipped-held');
+        const monitor = new CronJobMonitor();
+        const finishedAt = status === 'running' ? null : ago(2 * hourMs);
+        monitor.recordHeartbeat(jobName, { startedAt: ago(3 * hourMs), finishedAt, status });
+
+        const block = await read(monitor);
+
+        expect(block.latestRun).toBeNull();
+        expect(block.status).toBe(status);
+      },
+    );
+
+    it('gives after a restart what the page showed before it when a real run failed', async () => {
       await clearHistory();
       const before = new CronJobMonitor();
       await expect(
@@ -301,8 +287,10 @@ describe('Equoria-kjzys: job-health snapshot after a restart', () => {
       await clearHistory();
 
       expect(live.status).toBe('error');
-      expect(restarted.status).toBe(live.status);
-      expect(restarted.lastFinishedAt).toBe(live.lastFinishedAt);
+      expect(restarted.latestRun).toEqual({
+        status: live.status,
+        lastFinishedAt: live.lastFinishedAt,
+      });
     });
   });
 
