@@ -25,7 +25,8 @@
  * - it waits only while it holds nothing (the results table and the mark are each the first lock of
  *   their transaction). New rows need their horse and player to stay, and Postgres would wait for
  *   those, so the fold takes them first and gives way at once if one is taken;
- * - it adds a limited number of results in one transaction.
+ * - it adds a limited number of results in one transaction;
+ * - between two tries it holds nothing.
  *
  * Money is added as decimals, never as floats: the cents are exact and the order does not matter.
  */
@@ -37,19 +38,29 @@ import { earningsTrackedSince } from './boardRecords.mjs';
 const { sql, empty } = Prisma;
 
 const lockWaitMs = 500;
-/** Six tries, three seconds apart, outlast the largest settlement measured (1,000 horses, 8 s). */
+/**
+ * Six tries in a row, 10, 20, 40, 60 and 60 seconds apart. That outlasts the largest settlement
+ * measured (1,000 horses, 8 s) and Postgres' own clean-up of the results table (an autovacuum of
+ * 2.3 million results took 129 s). The clean-up lets go for a waiting lock only after a second, and
+ * to wait that long would hold up settlements. After a longer one the next run adds the rest.
+ */
 const defaultTries = 6;
-const defaultPauseMs = 3_000;
+const defaultPauseMs = 10_000;
+const longestPauseMs = 60_000;
 const defaultResultsPerStep = 20_000;
 const stepTimeoutMs = 60_000;
 /** READ COMMITTED: what is read after a lock is what was committed when the lock was had. */
 const foldTransaction = { timeout: stepTimeoutMs, isolationLevel: 'ReadCommitted' };
+/** The one that takes the whole results table, to read one number: ended after this long at most. */
+const tableLockTransaction = { timeout: 5_000, isolationLevel: 'ReadCommitted' };
 
 /**
- * Another transaction was in the way: a lock not had in time or at once (55P03), or a deadlock that
- * Postgres ended here (40P01). Nothing of the transaction was written.
+ * Something else was in the way: a lock not had in time or at once (55P03), a deadlock that Postgres
+ * ended here (40P01), or no free connection or not enough time for the transaction (P2028). Nothing
+ * of the transaction was written.
  */
-const gaveWay = error => ['55P03', '40P01'].includes(error?.meta?.code);
+export const gaveWayToOtherWork = error =>
+  ['55P03', '40P01'].includes(error?.meta?.code) || error?.code === 'P2028';
 
 /** Locks are waited for lockWaitMs at most, in this transaction only. */
 const limitLockWaitTx = tx =>
@@ -63,7 +74,7 @@ async function highestSettledId() {
     const [{ highest }] = await tx.$queryRaw`
       SELECT COALESCE(MAX("id"), 0)::int AS "highest" FROM "competition_results"`;
     return highest;
-  }, foldTransaction);
+  }, tableLockTransaction);
 }
 
 /**
@@ -158,38 +169,47 @@ async function foldStep(highest, resultsPerStep) {
 
 /**
  * Adds every settled result since the mark to the career totals. Rejects when something was in the
- * way at every try. Nothing is lost then: the mark is at the last step that committed, and the next
- * fold goes on from there.
- * @param {{ tries?: number, pauseMs?: number, resultsPerStep?: number }} [options] for tests
- * @returns {Promise<{ results: number, tries: number }>} how many results were added
+ * way at so many tries in a row; a step that added results starts the count, and the pauses, again.
+ * Nothing is lost then: the mark is at the last step that committed, and the next fold goes on from
+ * there.
+ * @param {{ tries?: number, pauseMs?: number, resultsPerStep?: number,
+ *   pause?: (ms: number) => Promise<unknown> }} [options] for tests; `pauseMs` is the first pause
+ * @returns {Promise<{ results: number, tries: number }>} how many results were added, in how many
+ *   tries in all
  */
 export async function foldCareerTotals({
   tries = defaultTries,
   pauseMs = defaultPauseMs,
   resultsPerStep = defaultResultsPerStep,
+  pause = sleep,
 } = {}) {
   let results = 0;
+  let inARow = 0;
   for (let attempt = 1; ; attempt += 1) {
+    inARow += 1;
     try {
       const highest = await highestSettledId();
       let added;
       do {
         added = await foldStep(highest, resultsPerStep);
         results += added;
+        if (added > 0) {
+          inARow = 1;
+        }
       } while (added > 0);
       return { results, tries: attempt };
     } catch (error) {
-      if (!gaveWay(error)) {
+      if (!gaveWayToOtherWork(error)) {
         throw error;
       }
-      if (attempt >= tries) {
+      if (inARow >= tries) {
         throw new Error(
-          `The career totals gave way to other work ${tries} times. ${results} results were added; ` +
-            'the next run adds the rest, and no board is wrong meanwhile.',
+          `The career totals gave way to other work ${tries} times in a row. ${results} results ` +
+            'were added; the next run adds the rest, and no board is wrong meanwhile.',
           { cause: error },
         );
       }
-      await sleep(pauseMs);
+      await pause(Math.min(pauseMs * 2 ** (inARow - 1), longestPauseMs));
     }
   }
 }

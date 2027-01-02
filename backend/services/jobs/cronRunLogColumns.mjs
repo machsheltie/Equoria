@@ -23,6 +23,8 @@ export const summaryFields = Object.freeze([
   'flagsRemoved',
   // How many grooms and riders were marked unpaid or left (Equoria-82zoc).
   'staffPay',
+  // How many show results the career totals took in (Equoria-yaagy.7).
+  'resultsAdded',
 ]);
 
 /** The counter columns are 4-byte integers. */

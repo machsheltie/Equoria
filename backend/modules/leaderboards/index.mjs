@@ -10,6 +10,7 @@
 export { loadPlayerStanding } from './services/boardService.mjs';
 export {
   foldCareerTotals,
+  gaveWayToOtherWork,
   lockCareerTotalsMarkTx,
   rebuildCareerTotals,
   recountCareerTotalsTx,

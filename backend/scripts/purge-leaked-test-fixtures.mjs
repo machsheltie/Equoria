@@ -63,7 +63,11 @@ import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
 import { purgeFixtureWeeklyTasksTx } from '../modules/events/index.mjs';
 import { lockJobHoldTx } from '../modules/staff/index.mjs';
-import { lockCareerTotalsMarkTx, recountCareerTotalsTx } from '../modules/leaderboards/index.mjs';
+import {
+  gaveWayToOtherWork,
+  lockCareerTotalsMarkTx,
+  recountCareerTotalsTx,
+} from '../modules/leaderboards/index.mjs';
 
 /** The purge did not run; the message is for the person running it. Nothing was deleted. */
 class PurgeRefusedError extends Error {}
@@ -409,7 +413,15 @@ async function executeScopedPurge(userIds, horseIds) {
       await tx.horse.deleteMany({ where: { id: { in: horseIds } } });
       if (otherEntrants.length > 0) {
         const playerIds = otherEntrants.map(({ entrantUserId }) => entrantUserId);
-        await recountCareerTotalsTx(tx, { playerIds });
+        await recountCareerTotalsTx(tx, { playerIds }).catch(error => {
+          throw gaveWayToOtherWork(error)
+            ? new PurgeRefusedError(
+                'Refused: a player who entered one of these horses before its sale, or a horse of ' +
+                  'theirs, is in use this moment. Nothing was deleted. Run the purge again.',
+                { cause: error },
+              )
+            : error;
+        });
       }
     }
 

@@ -13,6 +13,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import {
+  appPoolSessionPids,
   blockedSessionPids,
   createBarrierClient,
   openRowLockBarrier,
@@ -27,6 +28,8 @@ import { executeConformationShow } from '../modules/competition/services/conform
 import { executeClosedShows } from '../modules/competition/shows/showExecutionService.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../modules/competition/shows/showQuarantineResolution.mjs';
 import { foldCareerTotals, rebuildCareerTotals, recountCareerTotalsTx } from '../modules/leaderboards/index.mjs';
+import { rebuildAlone } from '../scripts/rebuildCareerTotals.mjs';
+import { jobNameToLockKey, withAdvisoryLock } from '../utils/cronLock.mjs';
 import { countedInFull, lastResultCounted, stored, storedAndNewer } from './helpers/careerCounts.mjs';
 
 const tag = randomBytes(4).toString('hex');
@@ -37,6 +40,9 @@ const savedCommitSha = process.env.RAILWAY_GIT_COMMIT_SHA;
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
 const once = { tries: 1 };
 const givesWay = /gave way/;
+/** Tries on without a pause; a try that waits for a held lock takes half a second. */
+const keepsTrying = { tries: 40, pause: async () => {} };
+const holdMark = tx => tx.$queryRaw`SELECT 1 FROM "careerTotalsMark" WHERE "id" = 1 FOR UPDATE`;
 let first;
 let second;
 
@@ -437,6 +443,198 @@ describe('beside settlements still under way', () => {
     expect(await stored(subjects)).toEqual(before);
     await expectCountedOnce(subjects);
   }, 60_000);
+});
+
+describe('what is in the way', () => {
+  it.each([
+    [
+      'horse',
+      ({ horse }) =>
+        tx =>
+          tx.$queryRaw`SELECT 1 FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`,
+    ],
+    [
+      'player',
+      ({ owner }) =>
+        tx =>
+          tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${owner.id} FOR UPDATE`,
+    ],
+  ])(
+    'the fold does not wait for a %s: it is refused the row',
+    async (_who, lockOf) => {
+      const [entrant] = await entrants(1);
+      await settled(entrant);
+      const holder = await openRowLockBarrier(first, lockOf(entrant));
+      let outcome;
+      try {
+        outcome = await outcomeOf(foldCareerTotals(once));
+      } finally {
+        await holder.release();
+      }
+      // A wait that ran out says "canceling statement due to lock timeout" in its place.
+      expect(outcome.error?.cause?.meta?.message).toMatch(/could not obtain lock on row/);
+      await expectCountedOnce(subjectsOf(entrant));
+    },
+    60_000,
+  );
+
+  it('only tries in a row are counted: one that added a result begins the count again', async () => {
+    const three = await entrants(3);
+    for (const entrant of three) {
+      await settled(entrant);
+    }
+    const holdHorse = ({ horse }) =>
+      openRowLockBarrier(first, tx => tx.$queryRaw`SELECT 1 FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`);
+    const pauses = [];
+    let holder = await holdHorse(three[0]);
+    // In each pause the horse in the way is let go and the next one taken.
+    const pause = async ms => {
+      pauses.push(ms);
+      await holder.release();
+      holder = three[pauses.length] ? await holdHorse(three[pauses.length]) : null;
+    };
+    try {
+      const folded = await foldCareerTotals({ tries: 2, resultsPerStep: 1, pauseMs: 10, pause });
+      expect(folded).toEqual({ results: 3, tries: 4 });
+    } finally {
+      await holder?.release();
+    }
+    expect(pauses).toEqual([10, 10, 10]);
+    await expectCountedOnce(subjectsOf(...three));
+  }, 60_000);
+
+  it('a clean-up of the results table is waited out, and results are written meanwhile', async () => {
+    const [entrant, other] = await entrants(2);
+    await settled(entrant);
+    const row = await newResult(other);
+    // The lock an autovacuum has; only Postgres' own ends for a waiting lock, after a second.
+    const cleanUp = await openRowLockBarrier(
+      first,
+      tx => tx.$executeRaw`LOCK TABLE "competition_results" IN SHARE UPDATE EXCLUSIVE MODE`,
+    );
+    const pauses = [];
+    let released = false;
+    const release = async () => {
+      if (!released) {
+        released = true;
+        await cleanUp.release();
+      }
+    };
+    const pause = async ms => {
+      pauses.push(ms);
+      if (pauses.length === 1) {
+        await write(row, second);
+      } else if (pauses.length === 5) {
+        await release();
+      }
+    };
+    try {
+      expect(await foldCareerTotals({ pause })).toEqual({ results: 2, tries: 6 });
+    } finally {
+      await release();
+    }
+    // Longer than the 129 seconds one took at 2.3 million results.
+    expect(pauses).toEqual([10_000, 20_000, 40_000, 60_000, 60_000]);
+    await expectCountedOnce(subjectsOf(entrant, other));
+  }, 60_000);
+
+  it('no free connection is something in the way too, not the end of the run', async () => {
+    const [entrant] = await entrants(1);
+    await settled(entrant);
+    const connections = await appPoolSessionPids(prisma);
+    const taken = await Promise.all(connections.map(() => openRowLockBarrier(prisma, async () => {})));
+    let giveBack = () => {
+      giveBack = async () => {};
+      return Promise.all(taken.map(connection => connection.release()));
+    };
+    try {
+      const folded = await foldCareerTotals({ tries: 2, pause: () => giveBack() });
+      expect(folded).toEqual({ results: 1, tries: 2 });
+    } finally {
+      await giveBack();
+    }
+    await expectCountedOnce(subjectsOf(entrant));
+  }, 60_000);
+});
+
+// Each test holds the mark until both are seen waiting, so the two overlap every time. Without the
+// lock on the mark both would go on from the same one.
+describe('two at once', () => {
+  it('two folds count every result once', async () => {
+    const [entrant] = await entrants(1);
+    const subjects = subjectsOf(entrant);
+    await settled(entrant);
+    await foldCareerTotals();
+    await settled(entrant);
+    await settled(entrant, { placement: 2 });
+    const holder = await openRowLockBarrier(first, holdMark);
+    let folding;
+    try {
+      folding = [outcomeOf(foldCareerTotals(keepsTrying)), outcomeOf(foldCareerTotals(keepsTrying))];
+      await waitForBlockedSessions(second, holder.pid, 2);
+    } finally {
+      await holder.release();
+    }
+    const outcomes = await Promise.all(folding);
+    expect(await stored(subjects)).toEqual(await countedInFull(subjects));
+    expect(outcomes.map(({ error }) => error)).toEqual([undefined, undefined]);
+    expect(outcomes.reduce((sum, { value }) => sum + value.results, 0)).toBe(2);
+  }, 90_000);
+
+  it('a rebuild and a fold count every result once', async () => {
+    const [entrant] = await entrants(1);
+    const subjects = subjectsOf(entrant);
+    await settled(entrant);
+    await foldCareerTotals();
+    await settled(entrant, { placement: 2 });
+    const holder = await openRowLockBarrier(first, holdMark);
+    let rebuilding;
+    let folding;
+    try {
+      // The rebuild first: once it has emptied the tables, a fold beside it must not go on.
+      rebuilding = outcomeOf(rebuildCareerTotals(keepsTrying));
+      await waitForBlockedSessions(second, holder.pid, 1);
+      folding = outcomeOf(foldCareerTotals(keepsTrying));
+      await waitForBlockedSessions(second, holder.pid, 2);
+    } finally {
+      await holder.release();
+    }
+    const outcomes = [await rebuilding, await folding];
+    expect(await stored(subjects)).toEqual(await countedInFull(subjects));
+    expect(outcomes.map(({ error }) => error)).toEqual([undefined, undefined]);
+  }, 90_000);
+
+  it('the rebuild script refuses while the job runs, and the job does not run beside it', async () => {
+    const [entrant] = await entrants(1);
+    const subjects = subjectsOf(entrant);
+    await settled(entrant);
+    await foldCareerTotals();
+    const [before, mark] = [await stored(subjects), await lastResultCounted()];
+    const jobName = 'careerTotalsFold';
+    const job = await openRowLockBarrier(
+      first,
+      tx => tx.$queryRaw`SELECT pg_advisory_xact_lock(${jobNameToLockKey(jobName)}::bigint)::text`,
+    );
+    try {
+      await expect(rebuildAlone()).rejects.toThrow('Nothing was written');
+      expect([await stored(subjects), await lastResultCounted()]).toEqual([before, mark]);
+    } finally {
+      await job.release();
+    }
+
+    const holder = await openRowLockBarrier(first, holdMark);
+    let rebuilding;
+    try {
+      rebuilding = outcomeOf(rebuildAlone());
+      await waitForBlockedSessions(second, holder.pid, 1);
+      const beside = await withAdvisoryLock(jobName, () => 'ran');
+      expect(beside).toEqual({ acquired: false, result: null });
+    } finally {
+      await holder.release();
+    }
+    expect((await rebuilding).error).toBeUndefined();
+    expect(await stored(subjects)).toEqual(before);
+  }, 120_000);
 });
 
 describe('counting again', () => {

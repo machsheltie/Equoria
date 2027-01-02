@@ -17,7 +17,8 @@ export async function runCareerTotalsFold(input) {
   if (input?.runCareerTotalsFold) {
     return input.runCareerTotalsFold();
   }
-  return foldCareerTotals(input);
+  const { results } = await foldCareerTotals(input);
+  return { resultsAdded: results };
 }
 
 export default Object.freeze({

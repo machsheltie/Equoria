@@ -19,6 +19,7 @@ import { cleanPerformanceData } from '../seed/seedPerformanceData.mjs';
 import cronJobService from '../services/cronJobs.mjs';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { countedInFull, stored } from './helpers/careerCounts.mjs';
+import { createBarrierClient, horseRowLock, openRowLockBarrier } from './helpers/rowLockBarrier.mjs';
 
 const jobName = 'careerTotalsFold';
 const tag = randomBytes(4).toString('hex');
@@ -81,6 +82,27 @@ describe('deleting results', () => {
     await expectRecounted(subjects, () => executeScopedPurge([leaked.owner.id], [leaked.horse.id]));
   }, 60_000);
 
+  it("the fixture purge says so, and deletes nothing, when another entrant's horse is in use", async () => {
+    const [kept, leaked] = [await fx.makeEntrant(), await fx.makeEntrant()];
+    await makeResult(kept.owner, leaked.horse);
+    await makeResult(kept.owner, kept.horse);
+    const client = createBarrierClient();
+    try {
+      const holder = await openRowLockBarrier(client, horseRowLock(kept.horse.id));
+      try {
+        await expect(executeScopedPurge([leaked.owner.id], [leaked.horse.id])).rejects.toThrow(
+          /is in use this moment\. Nothing was deleted/,
+        );
+      } finally {
+        await holder.release();
+      }
+    } finally {
+      await client.$disconnect();
+    }
+    expect(await prisma.horse.count({ where: { id: leaked.horse.id } })).toBe(1);
+    expect(await prisma.user.count({ where: { id: leaked.owner.id } })).toBe(1);
+  }, 60_000);
+
   it('the performance seed: a player and horse that entered a deleted show are counted again', async () => {
     const [kept, perf] = [await fx.makeEntrant(), await fx.makeUser(0, 'perf')];
     await prisma.user.update({ where: { id: perf.id }, data: { email: `perftest-${tag}@test.local` } });
@@ -93,10 +115,12 @@ describe('deleting results', () => {
 
 it('the job adds the new results under its lock, and records the run', async () => {
   const { owner, horse } = await fx.makeEntrant();
+  await foldCareerTotals();
   await makeResult(owner, horse);
   await cronJobService.runScheduled(cronJobRegistry.find(job => job.jobName === jobName));
   const { players } = await stored({ playerIds: [owner.id], horseIds: [horse.id] });
   expect(players).toEqual([{ id: owner.id, wins: 1, shows: 1 }]);
   const run = await prisma.cronRunLog.findFirst({ where: { jobName }, orderBy: { id: 'desc' } });
   expect(run.status).toBe('success');
+  expect(run.summary).toEqual({ resultsAdded: 1 });
 }, 60_000);
