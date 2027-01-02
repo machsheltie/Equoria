@@ -45,11 +45,15 @@ export function goOnWaitingFromPageOpening(): void {
   cancelEnd = () => window.clearTimeout(timer);
 }
 
-/** Waits, and says when it has gone on too long; the answer ends this part of the wait. */
-function startWait(onSlow: () => void): () => void {
+/**
+ * Waits, and says when it has gone on too long; the answer ends this part of the wait.
+ * `isNew` is for a link pressed in the game: that wait counts from the press, also when it
+ * follows on another link's.
+ */
+export function startWait(onSlow: () => void, { isNew = false } = {}): () => void {
   cancelEnd();
   const now = performance.now();
-  if (wait.isOver) wait.began = now;
+  if (isNew ? wait.waiting === 0 : wait.isOver) wait.began = now;
   wait.isOver = false;
   wait.waiting += 1;
   const timer = window.setTimeout(onSlow, wait.began + slowPageMs - now);
