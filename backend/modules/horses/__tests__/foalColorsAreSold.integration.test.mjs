@@ -14,6 +14,8 @@
  * In part five 18 breeds sell two W20 copies, some with two Creams, two Pearls or two splash genes; in part six the last 19.
  * The Spanish Mustang also sells its Champagne coats (Equoria-kd8vf; Q-DESK-969 A).
  * In part seven eight breeds sell the chestnut or the black that their carriers had in foals only (Equoria-dklvd.2; Q-DESK-1327).
+ * In part eight the Fjord horse sells its two-Cream colors (Q-DESK-1308), the Sorraia Red Dun (Q-DESK-1327), and the Konik
+ * its four dun colors (Equoria-dklvd.4; Q-DESK-1320). These three are always dun.
  * Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -31,6 +33,8 @@ import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs'
 import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
 import { isInBreedRegistry } from '../services/breedRegistryService.mjs';
+import { coreLoci } from '../services/genotypeGenerationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import {
   colorsNotSold,
   doubleCreamGenes,
@@ -62,6 +66,8 @@ const pearlCreams = [...five, 'Perlino Roan', ...five.map(name => `${name} Pearl
 // Two leopard copies: with the pattern gene a Fewspot Leopard, without it a Snowcap.
 const leopards = ['Fewspot Leopard', 'Snowcap'];
 const dun = { D_Dun: 'D/nd1' };
+// A Seal Perlino with Dun has no name of its own, and a Fjord horse always has Dun.
+const dunSealPerlino = ['Seal Perlino', { ...doubleCreamGenes['Seal Perlino'], ...dun }];
 const silver = { Z_Silver: 'Z/n' };
 /** Every Champagne coat of a breed with Cream, Dun and Roan; one with two copies, which has the same name. */
 const champagne = { Ch_Champagne: 'Ch/n' };
@@ -371,6 +377,11 @@ const colorsByLanding = {
       ['Auvergne', 'Castillonnais', 'Exmoor pony'],
     ],
   ],
+  'part eight': [
+    [[...duns, dunSealPerlino], ['Fjord horse']],
+    [['Red Dun'], ['Sorraia']],
+    [['Grulla', 'Red Dun', ['Bay Dun', dun], ['Seal Dun', { A_Agouti: 'At/a', ...dun }]], ['Konik']],
+  ],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes, ...doublePearlGenes, ...leopardGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -413,12 +424,12 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28, 9, 38, 3, 1, 1, 16, 18, 19 and 8 breeds in its landings, and the database row of each is its seed file', () => {
+  it('has 28, 28, 9, 38, 3, 1, 1, 16, 18, 19, 8 and 3 breeds in its landings, and the database row of each is its seed file', () => {
     expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([
-      28, 28, 9, 38, 3, 1, 1, 16, 18, 19, 8,
+      28, 28, 9, 38, 3, 1, 1, 16, 18, 19, 8, 3,
     ]);
     // Three breeds are in two landings.
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(166);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(169);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -436,6 +447,54 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     expect(alleleWeights.SW_SplashWhite).toEqual(weights);
   });
 
+  // These two have no coat test of their own. Every horse the weights can give, through the real namer; the shares are worked
+  // out by hand from the weights of Extension, Agouti and Cream.
+  it.each([
+    [
+      'Fjord horse',
+      3 * 8 * 3 * 3,
+      {
+        'Bay Dun': 73.416,
+        'Seal Dun': 9.614,
+        'Red Dun': 4.6,
+        Grulla: 4.37,
+        Dunskin: 6.24834,
+        'Seal Brown Dunskin': 0.818235,
+        Dunalino: 0.3915,
+        'Smoky Grulla': 0.371925,
+        'Perlino Dun': 0.13566,
+        'Seal Perlino': 0.017765,
+        'Cremello Dun': 0.0085,
+        'Smoky Cream Dun': 0.008075,
+      },
+    ],
+    ['Konik', 3 * 8 * 3, { Grulla: 85.5, 'Bay Dun': 8.968, 'Red Dun': 5, 'Seal Dun': 0.532 }],
+  ])('sells the %s in dun colors only, each at its share', (breedName, count, expected) => {
+    const profile = breeds.get(breedName).breedGeneticProfile;
+    const everyHorse = coreLoci.reduce(
+      (horses, locus) =>
+        horses.flatMap(([genes, share]) =>
+          Object.entries(profile.alleleWeights[locus])
+            .filter(([, weight]) => weight > 0)
+            .map(([pair, weight]) => [{ ...genes, [locus]: pair }, share * weight]),
+        ),
+      [[{}, 100]],
+    );
+    expect(everyHorse).toHaveLength(count);
+    const shares = {};
+    for (const [genes, share] of everyHorse) {
+      const names = [0, 0.25, 0.5, 0.75, 0.999].map(
+        draw => calculateBreedPhenotype(genes, profile, () => draw).colorName,
+      );
+      expect(new Set(names).size).toBe(1);
+      shares[names[0]] = (shares[names[0]] ?? 0) + share;
+    }
+    expect(Object.keys(shares).sort()).toEqual(Object.keys(expected).sort());
+    for (const [name, share] of Object.entries(expected)) {
+      expect([name, shares[name].toFixed(8)]).toEqual([name, share.toFixed(8)]);
+    }
+  });
+
   it('has draws for each breed that no other breed of the game answers with the same genes', () => {
     const roster = Object.keys(profiles);
     expect(roster).toHaveLength(breedRosterCount);
@@ -443,7 +502,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(166 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(169 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -495,6 +554,9 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Bardigiano', 'every chestnut', []],
     [wayName, 'Exmoor pony', 'every chestnut and both blacks', []],
     [wayName, 'Yorkshire Coach Horse', 'both blacks', []],
+    [wayName, 'Fjord horse', 'every double cream color, always with Dun', []],
+    [wayName, 'Konik', 'its four dun colors', []],
+    [wayName, 'Sorraia', 'Red Dun', []],
     [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(

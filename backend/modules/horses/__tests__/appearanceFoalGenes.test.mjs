@@ -96,23 +96,27 @@ describe('the breed rules', () => {
   // Without the rule a quarter of these foals hold the pair, so 200 foals without one cannot be luck.
   it.each(forbidden)('$breed: two carriers never give $pair', ({ breed, locus, pair }) => {
     const rng = seededRng(38);
-    const [allele] = splitAlleles(pair);
+    const [allele, secondAllele] = splitAlleles(pair);
     const wild = splitAlleles(generateGenotype(null, () => 0.5)[locus])[1];
     // Equoria-ivxf3 (owner ruling 2026-12-30, chat-1230-cream-draft: American Cream Drafts come only in Gold
     // Champagne and Gold Cream Champagne, foals too; it authorises changing this test). Old contract: a carrier
     // holds the pair's first gene beside the plain gene. No breed forbade two plain genes then; this one now
     // forbids no Champagne (n/n), and n/n x n/n parents can give nothing else. Carriers of such a pair hold one
     // plain gene and one copy of the breed's own gene.
-    const other = splitAlleles(pair).every(a => a === wild)
-      ? profiles
-          .get(breed)
-          .allowedAlleles[locus].flatMap(splitAlleles)
-          .find(a => a !== wild)
-      : wild;
-    const carrier = sex => row(sex, { ...generateGenotype(profiles.get(breed), rng), [locus]: `${allele}/${other}` });
+    // Equoria-dklvd.2 (owner rulings 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1320: Fjord horse, Konik
+    // and Sorraia foals are dun too; it authorises changing this test). Old contract: both carriers hold the pair's first gene
+    // beside the plain gene. With every pair of nd1 and nd2 forbidden, such a carrier (nd1/nd2) is itself forbidden and
+    // has no foals. New contract: the sire holds the pair's first gene and the dam its second, each beside the first
+    // gene that makes no forbidden pair with it: the plain gene, then the breed's own genes in the order of its file.
+    const banned = buildDisallowedMap(profiles.get(breed))[locus];
+    const candidates = [wild, ...profiles.get(breed).allowedAlleles[locus].flatMap(splitAlleles)];
+    const carrier = (sex, held) => {
+      const other = candidates.find(candidate => !banned.has(allelePairKey(`${held}/${candidate}`)));
+      return row(sex, { ...generateGenotype(profiles.get(breed), rng), [locus]: `${held}/${other}` });
+    };
     let carriers = 0;
     for (let i = 0; i < 200; i++) {
-      const pairs = foalPairs(carrier('Stallion'), carrier('Mare'), breed, rng);
+      const pairs = foalPairs(carrier('Stallion', allele), carrier('Mare', secondAllele), breed, rng);
       expect(allelePairKey(pairs[locus])).not.toBe(allelePairKey(pair));
       carriers += splitAlleles(pairs[locus]).includes(allele) ? 1 : 0;
     }
