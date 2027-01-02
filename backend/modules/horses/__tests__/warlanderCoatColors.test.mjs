@@ -64,6 +64,21 @@
  * changing this test). Old contract: a new horse has at most one Pearl, two are for foals. New contract: a new horse
  * can have two, taken from the share of one copy, so the total of Pearl carriers stays. This replaces any line above
  * that says otherwise.
+ *
+ * Nine rows more for the table above: the colors of two Pearls without Cream. Share of founders (old, new), then the tolerance
+ * worked out from the share; the five other seed sets were not run again, so no worst deviation is given:
+ *   Bay Pearl                     0.00    0.0267  whole 0.0063 (4.2 sd); forced 0.045 (4.2 sd)
+ *   Black Pearl                   0.00    0.0262  whole 0.0062 (4.2 sd); forced 0.045 (4.2 sd)
+ *   Seal Pearl                    0.00     0.005  forced 0.045 (4.2 sd)
+ *   Chestnut Pearl                0.00   0.00306  forced 0.051 (4.2 sd)
+ *   Wild Bay Pearl                0.00  0.000244  forced 0.045 (4.2 sd)
+ *   Bay Pearl Dun                 0.00  0.000136  forced 0.063 (4.2 sd)
+ *   Black Pearl Dun               0.00  0.000132  forced 0.045 (4.2 sd)
+ *   Seal Pearl Dun                0.00  0.000025  forced 0.045 (4.2 sd)
+ *   Chestnut Pearl Dun            0.00  0.000015  forced 0.051 (4.2 sd)
+ * In the table above, the forced stream was measured with at most one Pearl. A quarter of its horses have two now, so each
+ * color there without Cream and Pearl has three quarters of its old forced share, and its forced tolerance is about 0.87 of
+ * the one printed. The checks work out their own tolerances from the shares in warlanderCoatShares.mjs.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './warlanderCoatShares.mjs';

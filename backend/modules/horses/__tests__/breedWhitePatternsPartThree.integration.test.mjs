@@ -9,7 +9,6 @@
  * the Arabian frame and a later migration took it out, so between the two the Arabian row differed from its file. New
  * contract: part three never gives it, and after part three all six rows equal their files. The later migration stays for
  * databases that ran the first version (whitePatternTakenBack.integration.test.mjs).
- *
  * Equoria-dklvd.1 (chat-1230-no-foal-only-colors, 2026-12-30; it authorises changing this test). Old contract: after part three
  * all six rows equal their files. New contract: a later migration sells two copies of W20 in the Thoroughbred and of Splash
  * White 1 in the other four, so part three leaves these five at its own `after`; the Arabian still equals its file.
@@ -326,17 +325,13 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
     // Equoria-dklvd.4 (chat-1230-no-foal-only-colors; authorises this change). Old contract: every row ends at its seed. New
     // contract: the check also sets the Percheron back to one copy of W20, and a migration after part three gives it two again
     // (foalColorsSoldMigrations.integration.test.mjs), so here it ends at the values of the check.
-    // Equoria-dklvd.1 (same ruling; authorises this change). Old contract: only the Percheron. New contract: every breed that
-    // sells two copies of W20 ends at the values of the check, and the breeds of part three at the values of part three.
+    // Equoria-dklvd.1 (same ruling): so do the 18 other breeds with two copies, and the breeds of part three at its values.
     const all = await prisma.breed.findMany({ select: { name: true, breedGeneticProfile: true } });
     const seeded = new Map(all.map(({ name, breedGeneticProfile }) => [name, breedGeneticProfile]));
     const wanted = new Map(seeded);
     for (const name of Object.keys(whitePatternPartFour)) {
-      const profile = copyOf(seeded.get(name));
       const { pairs, weights } = whitePatternCheckedState(name, 'W_DominantWhite');
-      profile.allowedAlleles.W_DominantWhite = pairs;
-      profile.alleleWeights.W_DominantWhite = weights;
-      wanted.set(name, profile);
+      wanted.set(name, withGene(seeded.get(name), 'W_DominantWhite', weights, pairs));
     }
     breedNames.forEach(name => wanted.set(name, profileAt(name, 'after', wanted.get(name))));
     expect(await migrate(seeded, [earlierCheck])).toEqual(passed(wanted));
