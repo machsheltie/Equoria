@@ -203,13 +203,18 @@ const MessageThreadPage: React.FC = () => {
   // The post this visit opened for takes the keyboard's place, once.
   const listRef = useRef<HTMLDivElement>(null);
   const reloadRef = useRef<HTMLDivElement>(null);
-  /** The first post in sight under the words and Try Again: the keyboard's place when they go. */
+  const hiddenNoteRef = useRef<HTMLParagraphElement>(null);
+  /**
+   * The first post in sight under the words and Try Again, or the words of a hidden thread: the
+   * keyboard's place when they go.
+   */
   const besideReload = {
     get current() {
       const under = reloadRef.current?.getBoundingClientRect().bottom ?? 0;
       const entries = listRef.current?.querySelectorAll<HTMLElement>('[data-entry-id]');
       const all = [...(entries ?? [])];
-      return all.find((post) => post.getBoundingClientRect().bottom > under) ?? all[0] ?? null;
+      const inSight = all.find((post) => post.getBoundingClientRect().bottom > under);
+      return inSight ?? all[0] ?? hiddenNoteRef.current;
     },
   };
   const [placedVisit, setPlacedVisit] = useState<string | null>(null);
@@ -231,11 +236,22 @@ const MessageThreadPage: React.FC = () => {
     (!later.hasMore || posts.some((post) => post.id > linked));
 
   // A reply that is not among the posts once they are read again is past them: go to it.
-  const [posted, setPosted] = useState<{ post: ForumPost; readFailed: boolean } | null>(null);
+  const [posted, setPosted] = useState<{
+    post: ForumPost;
+    visit: string;
+    readFailed: boolean;
+  } | null>(null);
+  const isWriting = reply.trim() !== '';
   const atNewest = view.at === 'newest';
   const readFailed = Boolean(error || reread.failure);
   useEffect(() => {
-    if (!posted || isFetching) return;
+    if (!posted) return;
+    // The player has gone to another part of the thread since.
+    if (posted.visit !== visit) {
+      setPosted(null);
+      return;
+    }
+    if (isFetching) return;
     if (readFailed) {
       if (!posted.readFailed) setPosted({ ...posted, readFailed });
       return;
@@ -243,11 +259,12 @@ const MessageThreadPage: React.FC = () => {
     setPosted(null);
     const { post } = posted;
     if (post.threadId !== id || posts.some(({ id: shown }) => shown === post.id)) return;
-    // That read can come much later than the reply: a form open by then is not closed for it.
-    if (posted.readFailed && listRef.current?.querySelector('form')) return;
+    // That read can come much later than the reply: a form open by then is not closed for it, and
+    // a next reply not left.
+    if (posted.readFailed && (isWriting || listRef.current?.querySelector('form'))) return;
     const toIt: PlaceState = { placeOn: post.id };
     navigate('?at=newest', { state: toIt, replace: atNewest });
-  }, [posted, isFetching, readFailed, posts, id, atNewest, navigate]);
+  }, [posted, visit, isWriting, isFetching, readFailed, posts, id, atNewest, navigate]);
 
   useEffect(() => {
     if (id) incrementView.mutate(id);
@@ -261,7 +278,7 @@ const MessageThreadPage: React.FC = () => {
       {
         onSuccess: ({ post }) => {
           setReply('');
-          setPosted({ post, readFailed: false });
+          setPosted({ post, visit, readFailed: false });
         },
       }
     );
@@ -366,19 +383,6 @@ const MessageThreadPage: React.FC = () => {
           />
         )}
 
-        {!isLoading && !error && threadHidden && (
-          <p className="text-sm text-role-muted mb-8" data-testid="hidden-thread-note">
-            This thread is hidden because you muted or blocked its writer. You can change that in{' '}
-            <Link
-              to="/settings?section=blocked"
-              className="text-[var(--link-gold)] underline underline-offset-2"
-            >
-              Settings
-            </Link>
-            .
-          </p>
-        )}
-
         {!isLoading && !error && !thread && !threadHidden && (
           <EmptyState
             variant="unavailable"
@@ -394,7 +398,7 @@ const MessageThreadPage: React.FC = () => {
           </p>
         )}
 
-        {!isLoading && !error && thread && (
+        {!isLoading && !error && (thread || threadHidden) && (
           <div ref={reloadRef} className="thread-reload">
             <ListReloadNotice
               testId="thread-reload"
@@ -411,6 +415,24 @@ const MessageThreadPage: React.FC = () => {
               placeRef={besideReload}
             />
           </div>
+        )}
+
+        {!isLoading && !error && threadHidden && (
+          <p
+            ref={hiddenNoteRef}
+            className="text-sm text-role-muted mb-8"
+            data-testid="hidden-thread-note"
+            tabIndex={-1}
+          >
+            This thread is hidden because you muted or blocked its writer. You can change that in{' '}
+            <Link
+              to="/settings?section=blocked"
+              className="text-[var(--link-gold)] underline underline-offset-2"
+            >
+              Settings
+            </Link>
+            .
+          </p>
         )}
 
         {!isLoading && !error && thread && (

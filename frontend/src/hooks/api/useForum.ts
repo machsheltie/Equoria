@@ -125,17 +125,25 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
   const client = useQueryClient();
   const rereadFailure = useRereadFailure(queryKey);
   const [waiting, setWaiting] = useState<'later' | 'earlier' | null>(null);
-  /** Reading on would cancel a read of the posts already shown: that one ends first. */
+  /** Reading on would cancel a read of the posts already shown: each one that is running ends first. */
   const readOn = (way: 'later' | 'earlier', load: () => Promise<unknown>) => async () => {
-    if (query.isRefetching) {
+    const read = client.getQueryCache().find({ queryKey });
+    if (!read) return;
+    const isRereading = () => read.state.fetchStatus !== 'idle' && !read.state.fetchMeta?.fetchMore;
+    if (isRereading()) {
       setWaiting(way);
-      await query.refetch({ cancelRefetch: false });
+      // Another one can take its place meanwhile, as after a second block.
+      while (read.isActive() && isRereading()) {
+        await query.refetch({ cancelRefetch: false });
+      }
       setWaiting(null);
-      const read = client.getQueryCache().find({ queryKey });
       // The player left, or the thread is gone.
-      if (!read?.isActive() || !read.state.data) return;
+      if (!read.isActive() || !read.state.data) return;
     }
+    const mayBeOld = read.state.isInvalidated;
     await load();
+    // The library takes the new page for a read of them all: the older posts are still to be read.
+    if (mayBeOld) read.invalidate();
   };
 
   const loaded = query.data?.pages ?? [];
