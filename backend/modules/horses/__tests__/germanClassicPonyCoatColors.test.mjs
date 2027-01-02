@@ -8,15 +8,14 @@
  *   Tobiano 5%     (a pattern on top of any coat; tobiano horses are counted apart here)
  *   Grey 3%        every gray coat together
  *   Leopard 2%     every leopard-complex coat (isAppaloosa), apart from the grays
- * Solved in order: tobiano (TO/to 0.05), gray (G/g 0.0316 of the rest), leopard (LP/lp 0.0217 of
+ * Solved in order: tobiano (TO/to 0.05), gray (G/g 0.0316 of the rest), leopard (carriers 0.0217 of
  * the rest), then E, A and cream on the remaining 90 percent. No dun, roan or splash among
  * starting horses. Silver (Q-DESK-681 A, Equoria-ze33x): one copy Z/n in about 1 in 200 founders, visible as the "Silver" coats on
  * black bases only. Breeding keeps any non-lethal genotype whose alleles both belong to the breed,
- * so two tobiano parents can foal a TO/TO, two gray parents a G/G, two leopard parents an LP/LP
- * and two cream carriers a Cr/Cr; this test covers starting horses only.
+ * so two tobiano parents can foal a TO/TO and two gray parents a G/G; this test covers starting horses only.
  *
  * KNOWN COST (queued as owner question Q-DESK-698): cream rolls independently of base colour, so palomino
- * 16 also makes Buckskin (about 2.2) and Smoky Black (about 1.8). The bay family count here
+ * 16 (15 with one Cream, 1 Cremello) also makes Buckskin (about 2.1) and Smoky Black (about 1.7). The bay family count here
  * includes Buckskin and the black family count includes Smoky Black, so family totals hit the
  * bead; the plain Bay, Standard Bay and plain Black shades are therefore measured as shares of
  * their own plain-coat family, on the conditional streams below.
@@ -41,6 +40,13 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams and two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-
+ * colors; it authorizes changing this test). Old contract: a new horse has at most one Cream, two are for foals. New
+ * contract: a new horse can have two, taken from the share of one copy, so the total of Cream carriers stays. Old
+ * contract: a new horse has at most one leopard copy, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of leopard horses stays; only two copies make a Snowcap or a Fewspot
+ * Leopard. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,8 +54,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesByLpCopies } from './leopardSpellings.mjs';
+import { namesWithLeopards } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'German Classic Pony.txt');
@@ -105,6 +113,16 @@ const leopardNames = [
   'Light Frost Roan Varnish',
   'Moderate Frost Roan Varnish',
   'Heavy Frost Roan Varnish',
+];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Perlino',
+  'Seal Perlino',
+  'Silver Perlino',
+  'Silver Smoky Cream',
+  'Smoky Cream',
+  'Wild Perlino',
 ];
 
 // Hard-coded targets from bead Equoria-3wzc2 ("Equoria profile targets": named shade targets are percentages
@@ -193,7 +211,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     const phenotypeRng = seededRng(20261212);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, phenotypeRng);
       const silverCopies = genotype.Z_Silver.split('/').filter(allele => allele === 'Z').length;
       silverCarriers += silverCopies > 0 ? 1 : 0;
       silverHomozygous += silverCopies > 1 ? 1 : 0;
@@ -230,7 +248,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
       for (const [family, filter] of Object.entries(familyFilters)) {
         if (familySizes[family] < shadeSample && filter(genotype)) {
           familySizes[family]++;
-          const name = calculateBreedPhenotype(genotype, profile, shadePhenotypeRng).colorName;
+          const name = namedBreedPhenotype(genotype, profile, shadePhenotypeRng).colorName;
           if (name.startsWith('Silver ')) {
             // Silver (about 1 in 200) is its own look, not one of the family's shades: leave it out of the shade split.
             familySizes[family]--;
@@ -255,7 +273,7 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
   it('rolls only the named coats, the grays, leopard coats and tobiano, with no other pattern flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...buckskinNames,
@@ -290,15 +308,17 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
 
   it('rolls chestnut 56, palomino 16, bay 10 and black 8 of the whole breed', () => {
     near(chestnutNames, 56, 0.25);
-    near(palominoNames, 16, 0.2);
-    // The bay family holds its buckskin and seal brown coats, the black family its Smoky Black.
-    near([...bayNames, ...sealBrownNames, ...buckskinNames], 10, 0.25);
-    near(blackNames, 8, 0.2);
+    near([...palominoNames, 'Cremello'], 16, 0.2);
+    // The bay family holds its buckskin, perlino and seal brown coats, the black family its Smoky Black and Smoky Cream.
+    const perlinoNames = ['Perlino', 'Seal Perlino', 'Wild Perlino'];
+    near([...bayNames, ...sealBrownNames, ...buckskinNames, ...perlinoNames], 10, 0.25);
+    near([...blackNames, 'Smoky Cream'], 8, 0.2);
   });
 
-  it('rolls the cream leak: Buckskin about 2.2 and Smoky Black about 1.8 of the whole breed', () => {
-    near(buckskinNames, 2.2, 0.15);
-    near(['Smoky Black'], 1.8, 0.15);
+  it('rolls one Cream at its share: palomino 15, Buckskin about 2.06 and Smoky Black about 1.66 of the whole breed', () => {
+    near(palominoNames, 15, 0.2);
+    near(buckskinNames, 2.06, 0.15);
+    near(['Smoky Black'], 1.66, 0.15);
   });
 
   it('rolls seal brown inside bay: about 0.65 of the whole breed, plain bay shares of the rest', () => {
@@ -363,10 +383,12 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.7778, 'n/Cr': 0.2083, 'Cr/Cr': 0.0139 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
-    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp', 'LP/LP']);
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.9783, 'LP/lp': 0.0207, 'LP/LP': 0.001 });
     expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
@@ -377,5 +399,17 @@ describe('German Classic Pony coat colors (Equoria-3wzc2)', () => {
     expect(Object.keys(profile.shadeBias)).toEqual(
       expect.arrayContaining(['Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino', 'Seal Brown']),
     );
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // (the Silver ones are counted apart)
+    // the horses with two Creams that no pattern or gray covers, a group of their own
+    near(twoCreamNames, 1.25, 0.15);
+  });
+
+  it('makes a Snowcap or a Fewspot Leopard only with two leopard copies, and never a Leopard or a Blanket with them', () => {
+    expect(namesWithLeopards(profile, 'LP/lp')).toEqual([...namesByLpCopies[1]].sort());
+    expect(namesWithLeopards(profile, 'LP/LP')).toEqual([...namesByLpCopies[2]].sort());
   });
 });

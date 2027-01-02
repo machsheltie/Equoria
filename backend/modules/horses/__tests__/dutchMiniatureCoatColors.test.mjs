@@ -14,10 +14,10 @@
  * the seed file solves its loci in the same order. A roan horse can carry cream, which keeps it in
  * the roan category.
  *
- * KNOWN COST: cream (n/Cr 0.13) is independent of base colour, so palomino : buckskin is fixed near
+ * KNOWN COST: cream (carriers 0.13, of them 0.0045 with two copies) is independent of base colour, so palomino : buckskin is fixed near
  * chestnut : bay and one rate serves both: the least-squares fit gives bay 23.8 (target 24),
- * chestnut 23.1 (23), palomino 3.5 (4), buckskin 3.6 (3). Cream also turns black into Smoky Black
- * (about 3.5), counted in the black family here, so plain black is about 23.6 of the family's 27 and
+ * chestnut 23.1 (23), palomino 3.3 (4), buckskin 3.4 (3). One Cream also turns black into Smoky Black
+ * (about 3.4), counted in the black family here, so plain black is about 23.6 of the family's 27 and
  * the bead's Nonfading 20.79 / Fading 6.21 split cannot both be met: the shade weights 0.81 / 0.19
  * minimise the squared error and give Nonfading about 19.1 and Fading about 4.5. Dark and Liver Chestnut share one
  * shade weight and split it evenly, so the two are tested together.
@@ -34,6 +34,13 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams and two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-
+ * colors; it authorizes changing this test). Old contract: a new horse has at most one Cream, two are for foals. New
+ * contract: a new horse can have two, taken from the share of one copy, so the total of Cream carriers stays. Old
+ * contract: a new horse has at most one leopard copy, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of leopard horses stays; only two copies make a Snowcap or a Fewspot
+ * Leopard. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,8 +48,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesByLpCopies } from './leopardSpellings.mjs';
+import { namesWithLeopards } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dutch Miniature.txt');
@@ -81,6 +90,8 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
   let profile;
@@ -96,7 +107,7 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
     const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -155,17 +166,17 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
     nearTarget([...bayNames, ...sealBrownNames], 23.78, 0.3);
     nearTarget(sealBrownNames, 23.78 * (1 - bayKept), 0.3);
     nearTarget(chestnutNames, 23.06, 0.3);
-    nearTarget([...blackNames, 'Smoky Black'], 27.15, 0.3);
-    nearTarget(palominoNames, 3.45, 0.2);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 3.58, 0.2);
-    nearTarget(['Seal Buckskin'], 3.58 * (1 - bayKept), 0.2);
-    nearTarget(['Smoky Black'], 3.51, 0.2);
+    nearTarget([...blackNames, 'Smoky Black', 'Smoky Cream'], 27.15, 0.3);
+    nearTarget(palominoNames, 3.33, 0.2);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 3.42, 0.2);
+    nearTarget(['Seal Buckskin'], 3.42 * (1 - bayKept), 0.2);
+    nearTarget(['Smoky Black'], 3.39, 0.2);
     // the documented cream cost keeps each family within 0.7 points of the bead target
     nearTarget([...bayNames, ...sealBrownNames], 24, 0.7);
     nearTarget(sealBrownNames, 24 * (1 - bayKept), 0.7);
     nearTarget(chestnutNames, 23, 0.7);
-    nearTarget([...blackNames, 'Smoky Black'], 27, 0.5);
-    nearTarget(palominoNames, 4, 0.7);
+    nearTarget([...blackNames, 'Smoky Black', 'Smoky Cream'], 27, 0.5);
+    nearTarget([...palominoNames, 'Cremello'], 4, 0.7);
     nearTarget([...buckskinNames, 'Seal Buckskin'], 3, 0.7);
     nearTarget(['Seal Buckskin'], 3 * (1 - bayKept), 0.7);
   });
@@ -220,7 +231,7 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
   it('rolls only the named plain coats, never white or brindle, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -244,10 +255,23 @@ describe('Dutch Miniature coat colors (Equoria-kbasf)', () => {
     expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/TO', 'TO/to', 'to/to']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/lp', 'lp/lp']);
+    expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/LP', 'LP/lp', 'lp/lp']);
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.87, 'n/Cr': 0.1255, 'Cr/Cr': 0.0045 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.9765, 'LP/lp': 0.0225, 'LP/LP': 0.001 });
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // the horses with two Creams that no pattern, gray or roan covers, a group of their own
+    nearTarget(twoCreamNames, 0.364, 0.036);
+  });
+
+  it('makes a Snowcap or a Fewspot Leopard only with two leopard copies, and never a Leopard or a Blanket with them', () => {
+    expect(namesWithLeopards(profile, 'LP/lp')).toEqual([...namesByLpCopies[1]].sort());
+    expect(namesWithLeopards(profile, 'LP/LP')).toEqual([...namesByLpCopies[2]].sort());
   });
 });

@@ -10,7 +10,7 @@
  * Documented cost (constants only): Grey stays 6.56 points below the Ministry figure by owner ruling Q-DESK-682 B (a later
  * correction may take another step). The Ministry publishes no figures for the non-Grey colors, so Bay-family, Chestnut and
  * Black keep their seeded relative shares, scaled into the remaining 25%. The atlas "bayo" is a visual description, not a
- * Cream genotype, so Cream stays out; the 2% single-copy Pearl weight is unchanged (no same-strain panel).
+ * Cream genotype, so Cream stays out; the 2% of Pearl carriers is unchanged (no same-strain panel).
  *
  * Hard-coded targets, as shares of all generated horses (Seal Brown counts apart from Bay, Q-DESK-672):
  *   Grey 75   Bay 10.5834   Seal Brown 1.6659   Chestnut 7.5   Black 5.25
@@ -26,6 +26,11 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Pearls are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: a new horse has at most one Pearl, two are for foals. New contract: a new horse
+ * can have two, taken from the share of one copy, so the total of Pearl carriers stays. This replaces any line above
+ * that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -35,11 +40,14 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithPearls } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cartujano.txt');
 const mainRolls = 400000;
 const forcedRolls = 300000;
+// Every name of a new horse with two Pearls that is not Grey: 0.1% of the horses, a quarter of them not Grey.
+const pearlNames = ['Bay Pearl', 'Black Pearl', 'Chestnut Pearl', 'Seal Pearl', 'Wild Bay Pearl'];
 const flagNames = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
 const roll = (profile, genotypeSeed, shadeSeed, rolls) => {
@@ -143,10 +151,13 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
 
   it('splits the Seal Brown family evenly across its six shades when every horse is Seal Brown', () => {
     const { names, near } = reader(forcedSeal);
-    expect(names(isSeal).length).toBe(6);
-    for (const shade of names(isSeal)) {
-      near(only([shade]), 16.6667, 0.3);
+    // One in a thousand of these horses has two Pearls and is a Seal Pearl; the six shades share the rest.
+    const shades = names(n => isSeal(n) && n !== 'Seal Pearl');
+    expect(shades.length).toBe(6);
+    for (const shade of shades) {
+      near(only([shade]), 16.65, 0.3);
     }
+    near(only(['Seal Pearl']), 0.1, 0.03);
     near(isSeal, 100, 0.01);
   });
 
@@ -159,13 +170,21 @@ describe('Cartujano coat colors (Equoria-8righ)', () => {
     expect([...main.flags]).toEqual([]);
   });
 
-  it('seeds Grey as g/g 0.25, G/g 0.5357, G/G 0.2143 and leaves Cream, Dun and Pearl as they were', () => {
+  it('seeds Grey as g/g 0.25, G/g 0.5357, G/G 0.2143 and leaves Cream, Dun and the total of Pearl carriers as they were', () => {
     const weights = profile.alleleWeights.G_Gray;
     expect(weights['g/g']).toBeCloseTo(0.25, 4);
     expect(weights['G/g']).toBeCloseTo(0.5357, 4);
     expect(weights['G/G']).toBeCloseTo(0.2143, 4);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
-    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.98, 'n/prl': 0.02 });
+    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.98, 'n/prl': 0.019, 'prl/prl': 0.001 });
+  });
+
+  it('sells these five colors with two Pearls, together at their share, and none with one', () => {
+    expect(namesWithPearls(profile, 'prl/prl')).toEqual(pearlNames);
+    expect(namesWithPearls(profile, 'n/prl').filter(name => name.includes('Pearl'))).toEqual([]);
+    const { names, near } = reader(main);
+    expect(names(n => n.includes('Pearl') && !pearlNames.includes(n))).toEqual([]);
+    near(only(pearlNames), 0.025, 0.0105);
   });
 });
