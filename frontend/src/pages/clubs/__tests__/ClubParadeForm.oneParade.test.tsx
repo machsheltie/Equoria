@@ -7,10 +7,15 @@
  * Real My Club tab, hooks and apiClient; the HTTP boundary is stubbed by MSW.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  defaultScheduler,
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
 import { openBeforeListening } from '@/test/openBeforeListening';
@@ -370,5 +375,49 @@ describe('a refusal that arrives after the Parade form was closed (Equoria-6ntwu
     await openTab(qc);
     await toggle(10);
     expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+});
+
+describe('a refusal that has arrived but is not yet drawn (Equoria-6ntwu)', () => {
+  afterEach(() => notifyManager.setScheduler(defaultScheduler));
+
+  /** Keeps back the query library's word to the page, until the answer to this is called. */
+  function holdRedraw() {
+    const waiting: (() => void)[] = [];
+    notifyManager.setScheduler((callback) => waiting.push(callback));
+    return () => {
+      notifyManager.setScheduler(defaultScheduler);
+      act(() => waiting.splice(0).forEach((callback) => callback()));
+    };
+  }
+
+  it.each([
+    ['Cancel', cancel],
+    ['its own toggle', () => toggle(10)],
+    ['another club’s toggle', () => toggle(11)],
+  ])('a form closed by %s leaves it for the next, which says it', async (_how, away) => {
+    const { posts, answer } = hold(refused, opened);
+    const qc = newClient();
+    await sendHeld(qc, posts);
+
+    const redraw = holdRedraw();
+    answer();
+    await waitFor(() => expect(qc.getMutationCache().findAll({ status: 'error' })).toHaveLength(1));
+    // The order under test: the refusal is in the cache and the form still waits.
+    expect(submit()).toHaveTextContent('Opening…');
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+    await away();
+    redraw();
+
+    await toggle(10);
+    expect(screen.getByText(nameTaken)).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    // Drawn now, so closing this form puts it away.
+    await cancel();
+    await toggle(10);
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+    await settle();
+    expect(posts()).toBe(1);
   });
 });

@@ -9,10 +9,15 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  defaultScheduler,
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
 import { openBeforeListening } from '@/test/openBeforeListening';
@@ -382,5 +387,35 @@ describe('a refusal that arrives after the Host window was left (Equoria-6ntwu)'
     open(qc);
     await fillForm();
     expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+});
+
+describe('a refusal that has arrived but is not yet drawn (Equoria-6ntwu)', () => {
+  it('cannot be closed over: Cancel and Escape wait until the window has drawn it', async () => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    const { onOpenChange } = open(qc);
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(1));
+
+    const waiting: (() => void)[] = [];
+    notifyManager.setScheduler((callback) => waiting.push(callback));
+    try {
+      answer();
+      await waitFor(() =>
+        expect(qc.getMutationCache().findAll({ status: 'error' })).toHaveLength(1)
+      );
+      expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+      await pressAtOnce(cancelButton());
+      await userEvent.setup().keyboard('{Escape}');
+      expect(onOpenChange).not.toHaveBeenCalled();
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+    }
+    act(() => waiting.splice(0).forEach((callback) => callback()));
+
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+    expect(qc.getMutationCache().findAll({ status: 'error' })).toHaveLength(1);
   });
 });
