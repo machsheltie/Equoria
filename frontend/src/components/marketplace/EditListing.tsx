@@ -199,7 +199,8 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
     };
   }, []);
   // A second tap on "Edit", or on "Read the listing again", falls where a button has just come.
-  const press = useFreshPress(JSON.stringify(terms), undefined, !isOpen && !isGone && 'fingers');
+  const hasOffButtons = !isOpen && !isGone;
+  const press = useFreshPress(JSON.stringify(terms), undefined, hasOffButtons ? 'fingers' : false);
   const send = (kind: 'offSale' | 'offStud') => (event: MouseEvent) => {
     if (press.isFresh(event)) ask({ changes: [{ kind }] });
   };
